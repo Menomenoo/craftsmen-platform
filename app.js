@@ -45,7 +45,8 @@ const ERRORS = {
   bad_pin: "الرقم السري غلط. تأكد منه وحاول تاني.",
   bad_credentials: "رقم الموبايل أو الرقم السري غلط. تأكد منهم وحاول تاني.",
   pin_locked: "محاولات غلط كتير، الدخول مقفول مؤقتاً ربع ساعة. حاول بعدين.",
-  pin_setup_required: "حسابك محتاج تفعيل رقم سري من الإدارة الأول. تواصل مع إدارة المنصة."
+  pin_setup_required: "دي أول مرة تدخل، فعّل رقمك السري الأول.",
+  pin_already_set: "الرقم السري متفعّل قبل كده. ادخل بيه من فوق."
 };
 function errText(e) {
   if (e && e.error && ERRORS[e.error]) return ERRORS[e.error];
@@ -298,9 +299,10 @@ $("i-btn").addEventListener("click", () => loadInbox($("i-phone").value.trim(), 
 async function loadInbox(phone, pin) {
   hideMsg("i-msg"); $("i-result").innerHTML = "";
   if (!phone) { showMsg("i-msg", "اكتب رقم موبايلك المسجل."); return; }
-  if (!pin) { showMsg("i-msg", "اكتب رقمك السري."); return; }
+  if (!pin) pin = ""; // الحسابات القديمة من غير رقم سري هتفعّله أول دخول
   try {
     const data = await rpc("cr_craftsman_home", { p_phone: phone, p_pin: pin });
+    if (data.error === "pin_setup_required") { renderPinSetup(phone); return; }
     if (data.error) { showMsg("i-msg", errText(data)); return; }
     currentCraftsmanPhone = phone; currentCraftsmanPin = pin;
     const c = data.craftsman;
@@ -326,6 +328,25 @@ async function loadInbox(phone, pin) {
     $("i-result").innerHTML = html;
     $("i-edit-open").addEventListener("click", () => renderEditForm(c));
   } catch (e) { showMsg("i-msg", "المنصة بتتجهز دلوقتي. حاول تاني بعد شوية."); }
+}
+function renderPinSetup(phone) {
+  hideMsg("i-msg");
+  $("i-result").innerHTML = '<div class="card"><h2>فعّل رقمك السري</h2>' +
+    '<p class="meta">حسابك مسجل من قبل ما نضيف الرقم السري. اختر رقم سري من 4 أرقام دلوقتي، وهتحتاجه كل مرة تدخل طلباتك.</p>' +
+    "<label>رقم سري جديد</label><input id='i-new-pin' inputmode='numeric' type='password' maxlength='4' placeholder='••••'>" +
+    "<label>اكتبه تاني للتأكيد</label><input id='i-new-pin2' inputmode='numeric' type='password' maxlength='4' placeholder='••••'>" +
+    '<button class="btn" id="i-set-pin">تفعيل الرقم السري والدخول</button>' +
+    '<div class="msg" id="i-set-msg"></div></div>';
+  $("i-set-pin").addEventListener("click", async () => {
+    const pin = $("i-new-pin").value.trim();
+    if (!/^[0-9]{4}$/.test(pin)) { showMsg("i-set-msg", "الرقم السري لازم يكون 4 أرقام."); return; }
+    if (pin !== $("i-new-pin2").value.trim()) { showMsg("i-set-msg", "الرقمين مش زي بعض. اكتبهم تاني."); return; }
+    const res = await rpc("cr_set_pin_first", { p_phone: phone, p_pin: pin }).catch(() => ({error:"x"}));
+    if (res.error) { showMsg("i-set-msg", errText(res)); return; }
+    $("i-pin").value = pin;
+    await loadInbox(phone, pin);
+    showMsg("i-msg", "رقمك السري اتفعّل. احفظه كويس، هتحتاجه كل مرة.", "ok");
+  });
 }
 function renderEditForm(c) {
   $("i-edit").innerHTML =
