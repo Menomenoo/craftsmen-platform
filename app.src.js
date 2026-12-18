@@ -230,11 +230,20 @@ async function openProfile(id) {
       $("req-form").style.display = "block"; openBtn.style.display = "none";
     });
     const sendBtn = $("req-send");
-    // لو فيه محاولة معلّقة من قبل قفل الصفحة، نكمل بنفس المعرّف:
-    // لو البيانات مختلفة السيرفر هيرفض بدل ما يعمل طلب مكرر
-    let attemptId = pendingAttempt();
+    // محاولة معلّقة من قبل قفل الصفحة: ما نعيدش استخدام معرّفها لطلب مكتوب دلوقتي،
+    // لأننا ما بنخزنش بياناتها ومش عارفين دي إعادة لنفس الشغلانة ولا شغلانة جديدة.
+    // العميل يتحقق من المعلّق الأول، وبعدها يبعت صراحة بمعرّف جديد.
+    let attemptId = "";
     if (sendBtn) sendBtn.addEventListener("click", async () => {
-      hideMsg("req-msg"); busy(sendBtn, true);
+      hideMsg("req-msg");
+      if (!attemptId && pendingAttempt()) {
+        renderPendingCheck();
+        showMsg("req-msg", "عندك طلب سابق لسه بنتحقق منه. اضغط «تحقق من الطلب المعلّق» الأول، وبعدها ابعت الشغلانة دي.");
+        const box = document.getElementById("pending-check");
+        if (box) try { box.scrollIntoView(); } catch (e) {}
+        return;
+      }
+      busy(sendBtn, true);
       if (!attemptId) attemptId = newAttemptId();
       setPendingAttempt(attemptId); // قبل الإرسال، عشان قفل الصفحة ما يضيّعش المحاولة
       const payload = {
@@ -250,7 +259,7 @@ async function openProfile(id) {
         catch (e1) { res = await rpc("cr_create_job", payload); }
         if (res.error) {
           if (res.error !== "attempt_mismatch") setPendingAttempt("");
-          else renderPendingCheck();
+          else { attemptId = ""; renderPendingCheck(); } // بعد التحقق، الإرسال الصريح بمعرّف جديد
           showMsg("req-msg", errText(res)); busy(sendBtn, false); return;
         }
         setPendingAttempt(""); renderPendingCheck();

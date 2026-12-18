@@ -401,14 +401,25 @@ function openProfile(id) {
                             openBtn_1.style.display = "none";
                         });
                     sendBtn_1 = $("req-send");
-                    attemptId_1 = pendingAttempt();
+                    attemptId_1 = "";
                     if (sendBtn_1)
                         sendBtn_1.addEventListener("click", function () { return __awaiter(_this, void 0, void 0, function () {
-                            var payload, res, e1_1, waText, e_3;
+                            var box, payload, res, e1_1, waText, e_3;
                             return __generator(this, function (_a) {
                                 switch (_a.label) {
                                     case 0:
                                         hideMsg("req-msg");
+                                        if (!attemptId_1 && pendingAttempt()) {
+                                            renderPendingCheck();
+                                            showMsg("req-msg", "عندك طلب سابق لسه بنتحقق منه. اضغط «تحقق من الطلب المعلّق» الأول، وبعدها ابعت الشغلانة دي.");
+                                            box = document.getElementById("pending-check");
+                                            if (box)
+                                                try {
+                                                    box.scrollIntoView();
+                                                }
+                                                catch (e) { }
+                                            return [2 /*return*/];
+                                        }
                                         busy(sendBtn_1, true);
                                         if (!attemptId_1)
                                             attemptId_1 = newAttemptId();
@@ -441,8 +452,10 @@ function openProfile(id) {
                                         if (res.error) {
                                             if (res.error !== "attempt_mismatch")
                                                 setPendingAttempt("");
-                                            else
+                                            else {
+                                                attemptId_1 = "";
                                                 renderPendingCheck();
+                                            } // بعد التحقق، الإرسال الصريح بمعرّف جديد
                                             showMsg("req-msg", errText(res));
                                             busy(sendBtn_1, false);
                                             return [2 /*return*/];
