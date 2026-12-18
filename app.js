@@ -114,9 +114,16 @@ catch (e) {
     return "";
 } }
 function storageSet(k, v) { try {
-    localStorage.setItem(k, v);
+    if (v)
+        localStorage.setItem(k, v);
+    else
+        localStorage.removeItem(k);
 }
 catch (e) { } }
+// طلب معلّق: نحتفظ بمعرّف المحاولة بس — من غير اسم العميل أو رقمه أو وصف الشغل —
+// عشان لو الصفحة اتقفلت قبل التأكيد نقدر نتحقق من السيرفر من غير طلب مكرر
+function pendingAttempt() { return storageGet("cr_pending_attempt"); }
+function setPendingAttempt(id) { storageSet("cr_pending_attempt", id || ""); }
 // حالة التحديث التلقائي: إرسال جارٍ / كتابة / نتيجة غير مؤكدة / تأكيد لسه ظاهر
 var CR_UPD = { inFlight: 0, dirty: {}, holdUntil: 0, uncertain: false, pending: "" };
 window.CR_UPD = CR_UPD;
@@ -210,6 +217,7 @@ var ERRORS = {
     self_request: "مش تقدر تطلب نفسك. استخدم رقم عميل مختلف.",
     pending_block: "الصنايعي ده عنده طلب معلق لازم يتقفل الأول، فمش بيستقبل طلبات جديدة دلوقتي. جرّب صنايعي تاني أو حاول بعدين.",
     already_closed: "الطلب ده اتقفل قبل كده.",
+    attempt_mismatch: "عندك طلب سابق لسه بنتحقق منه. اضغط «تحقق من الطلب المعلّق» الأول، ومش هنبعت طلب جديد لوحدنا.",
     no_amount: "اكتب المبلغ اللي دفعته للصنايعي.",
     not_done: "التقييم بيفتح بعد ما تأكد إن الشغلانة تمت.",
     already_reviewed: "قيّمت الطلب ده قبل كده.",
@@ -393,12 +401,7 @@ function openProfile(id) {
                             openBtn_1.style.display = "none";
                         });
                     sendBtn_1 = $("req-send");
-                    attemptId_1 = "";
-                    ["req-name", "req-phone", "req-desc"].forEach(function (fid) {
-                        var f = $(fid);
-                        if (f)
-                            f.addEventListener("input", function () { attemptId_1 = ""; });
-                    });
+                    attemptId_1 = pendingAttempt();
                     if (sendBtn_1)
                         sendBtn_1.addEventListener("click", function () { return __awaiter(_this, void 0, void 0, function () {
                             var payload, res, e1_1, waText, e_3;
@@ -409,6 +412,7 @@ function openProfile(id) {
                                         busy(sendBtn_1, true);
                                         if (!attemptId_1)
                                             attemptId_1 = newAttemptId();
+                                        setPendingAttempt(attemptId_1); // قبل الإرسال، عشان قفل الصفحة ما يضيّعش المحاولة
                                         payload = {
                                             p_craftsman_id: id,
                                             p_client_name: $("req-name").value.trim(),
@@ -435,10 +439,16 @@ function openProfile(id) {
                                         return [3 /*break*/, 6];
                                     case 6:
                                         if (res.error) {
+                                            if (res.error !== "attempt_mismatch")
+                                                setPendingAttempt("");
+                                            else
+                                                renderPendingCheck();
                                             showMsg("req-msg", errText(res));
                                             busy(sendBtn_1, false);
                                             return [2 /*return*/];
                                         }
+                                        setPendingAttempt("");
+                                        renderPendingCheck();
                                         waText = encodeURIComponent("أهلاً " + res.craftsman_name + "، أنا " + $("req-name").value.trim() +
                                             " وطلبت شغلانة من منصة الصنايعية، رقم الطلب " + res.order_no +
                                             ". الشغلانة: " + $("req-desc").value.trim());
@@ -473,9 +483,77 @@ function openProfile(id) {
         });
     });
 }
+// التحقق من طلب معلّق: الصفحة اتقفلت قبل ما نعرف الطلب اتحفظ ولا لا
+function renderPendingCheck() {
+    var _this = this;
+    var box = document.getElementById("pending-check");
+    if (!pendingAttempt()) {
+        if (box)
+            box.style.display = "none";
+        return;
+    }
+    if (!box) {
+        box = document.createElement("div");
+        box.id = "pending-check";
+        box.className = "card";
+        var main = document.querySelector("main");
+        main.insertBefore(box, main.firstChild);
+    }
+    box.style.display = "block";
+    box.innerHTML = "<h2>عندك طلب لسه بنتحقق منه</h2>" +
+        '<p class="meta" style="line-height:1.9">بعت طلب قبل كده والصفحة اتقفلت قبل ما يوصلك التأكيد. ' +
+        "اتحقق منه الأول عشان ما يتعملش طلب مكرر.</p>" +
+        '<button class="btn" id="pending-check-btn">تحقق من الطلب المعلّق</button>' +
+        '<div class="msg" id="pending-check-msg"></div><div id="pending-check-done"></div>';
+    $("pending-check-btn").addEventListener("click", function () { return __awaiter(_this, void 0, void 0, function () {
+        var btn, res, e_4;
+        return __generator(this, function (_a) {
+            switch (_a.label) {
+                case 0:
+                    btn = $("pending-check-btn");
+                    busy(btn, true);
+                    _a.label = 1;
+                case 1:
+                    _a.trys.push([1, 3, , 4]);
+                    return [4 /*yield*/, rpc("cr_attempt_status", { p_attempt_id: pendingAttempt() })];
+                case 2:
+                    res = _a.sent();
+                    busy(btn, false);
+                    if (res.error === "not_found") {
+                        // السيرفر أكد إنه ما اتسجلش — ما نبعتش جديد لوحدنا، العميل يقرر
+                        showMsg("pending-check-msg", "السيرفر أكد إن الطلب ده ما اتسجلش. تقدر تبعت طلب جديد بنفسك من ملف الصنايعي.", "info");
+                        setPendingAttempt("");
+                        btn.textContent = "تمام، فهمت";
+                        btn.onclick = function () { return renderPendingCheck(); };
+                        return [2 /*return*/];
+                    }
+                    if (res.error) {
+                        showMsg("pending-check-msg", errText(res));
+                        return [2 /*return*/];
+                    }
+                    setPendingAttempt("");
+                    CR_UPD.uncertain = false;
+                    $("pending-check-done").innerHTML =
+                        '<div class="msg ok">طلبك اتسجل برقم <b>' + res.order_no + "</b>. احفظ الرقم ده عشان تتابع طلبك من «طلباتي».</div>" +
+                            '<a class="bigcall" href="tel:' + esc(res.craftsman_phone) + '">لازم تتصل بالصنايعي دلوقتي<br>' + esc(res.craftsman_phone) + "</a>" +
+                            '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/2' + esc(res.craftsman_phone) + '">أو ابعتله واتساب</a>';
+                    btn.style.display = "none";
+                    return [3 /*break*/, 4];
+                case 3:
+                    e_4 = _a.sent();
+                    busy(btn, false);
+                    CR_UPD.uncertain = true;
+                    showMsg("pending-check-msg", "النت قطع ولسه مش متأكدين الطلب اتسجل ولا لا. ما تبعتش طلب جديد، وحاول التحقق تاني لما النت يرجع.");
+                    return [3 /*break*/, 4];
+                case 4: return [2 /*return*/];
+            }
+        });
+    }); });
+}
+renderPendingCheck();
 // تسجيل صنايعي
 $("r-btn").addEventListener("click", function () { return __awaiter(void 0, void 0, void 0, function () {
-    var price, res, e_4;
+    var price, res, e_5;
     return __generator(this, function (_a) {
         switch (_a.label) {
             case 0:
@@ -521,8 +599,8 @@ $("r-btn").addEventListener("click", function () { return __awaiter(void 0, void
                 }
                 return [3 /*break*/, 4];
             case 3:
-                e_4 = _a.sent();
-                showMsg("r-msg", netMsg(e_4));
+                e_5 = _a.sent();
+                showMsg("r-msg", netMsg(e_5));
                 return [3 /*break*/, 4];
             case 4:
                 busy($("r-btn"), false);
@@ -537,7 +615,7 @@ if (storageGet("cr_phone"))
 $("m-btn").addEventListener("click", loadMyJob);
 function loadMyJob() {
     return __awaiter(this, void 0, void 0, function () {
-        var order, phone, j, html, t, doneBtn, cancelBtn, revBtn_1, compBtn_1, e_5;
+        var order, phone, j, html, t, doneBtn, cancelBtn, revBtn_1, compBtn_1, e_6;
         var _this = this;
         return __generator(this, function (_a) {
             switch (_a.label) {
@@ -668,9 +746,9 @@ function loadMyJob() {
                         }); });
                     return [3 /*break*/, 4];
                 case 3:
-                    e_5 = _a.sent();
+                    e_6 = _a.sent();
                     busy($("m-btn"), false);
-                    showMsg("m-msg", netMsg(e_5));
+                    showMsg("m-msg", netMsg(e_6));
                     return [3 /*break*/, 4];
                 case 4: return [2 /*return*/];
             }
@@ -748,7 +826,7 @@ function closeJob(outcome) {
 $("i-btn").addEventListener("click", function () { return loadInbox(normPhone($("i-phone").value), normPin($("i-pin").value)); });
 function loadInbox(phone, pin) {
     return __awaiter(this, void 0, void 0, function () {
-        var data, c_1, html, waText, e_6;
+        var data, c_1, html, waText, e_7;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
@@ -819,10 +897,10 @@ function loadInbox(phone, pin) {
                     $("i-edit-open").addEventListener("click", function () { return renderEditForm(c_1); });
                     return [3 /*break*/, 4];
                 case 3:
-                    e_6 = _a.sent();
+                    e_7 = _a.sent();
                     busy($("i-btn"), false);
                     $("i-result").innerHTML = "";
-                    showMsg("i-msg", netMsg(e_6));
+                    showMsg("i-msg", netMsg(e_7));
                     return [3 /*break*/, 4];
                 case 4: return [2 /*return*/];
             }
@@ -904,7 +982,7 @@ function renderEditForm(c) {
 }
 // الإدارة
 $("a-btn").addEventListener("click", function () { return __awaiter(void 0, void 0, void 0, function () {
-    var data, e_7;
+    var data, e_8;
     return __generator(this, function (_a) {
         switch (_a.label) {
             case 0:
@@ -926,9 +1004,9 @@ $("a-btn").addEventListener("click", function () { return __awaiter(void 0, void
                 loadAdmin();
                 return [3 /*break*/, 4];
             case 3:
-                e_7 = _a.sent();
+                e_8 = _a.sent();
                 busy($("a-btn"), false);
-                showMsg("a-msg", e_7 && (e_7.message === "offline" || e_7.message === "timeout") ? netMsg(e_7) : "الإيميل أو كلمة السر غلط.");
+                showMsg("a-msg", e_8 && (e_8.message === "offline" || e_8.message === "timeout") ? netMsg(e_8) : "الإيميل أو كلمة السر غلط.");
                 return [3 /*break*/, 4];
             case 4: return [2 /*return*/];
         }
@@ -937,7 +1015,7 @@ $("a-btn").addEventListener("click", function () { return __awaiter(void 0, void
 var adminData = null, adminFilter = "all", adminUpdatedAt = "";
 function loadAdmin() {
     return __awaiter(this, void 0, void 0, function () {
-        var data, e_8;
+        var data, e_9;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
@@ -960,8 +1038,8 @@ function loadAdmin() {
                     renderAdmin();
                     return [3 /*break*/, 3];
                 case 2:
-                    e_8 = _a.sent();
-                    showMsg("a-msg", netMsg(e_8));
+                    e_9 = _a.sent();
+                    showMsg("a-msg", netMsg(e_9));
                     return [3 /*break*/, 3];
                 case 3: return [2 /*return*/];
             }
@@ -1181,6 +1259,15 @@ search();
     catch (e) { } }
     if (attempted() === current)
         setAttempted(""); // وصلنا للنسخة الجديدة فعلاً
+    // علامة المحاولة في الرابط نفسه: تشتغل حتى لو المتصفح مانع التخزين خالص.
+    // لو الرابط فيه v=نسخة والمحملة أقدم منها، يبقى جرّبنا والمتصفح رجّع القديمة.
+    function urlAttempt() {
+        var m = /[?&]v=([^&#]+)/.exec(location.search || "");
+        return m ? decodeURIComponent(m[1]) : "";
+    }
+    var stuckVersion = "";
+    if (urlAttempt() && urlAttempt() !== current)
+        stuckVersion = urlAttempt();
     // تتبع الكتابة في خانات النص (طلب/مبلغ/بيانات) — الاختيارات لا تمنع التحديث
     document.addEventListener("input", function (e) {
         var t = e.target;
@@ -1195,18 +1282,38 @@ search();
         else
             delete CR_UPD.dirty[key];
     }, true);
-    function banner(show) {
+    // الشريط جوه الصفحة في أولها، مش ثابت فوق المحتوى، فعمره ما يغطي
+    // خانة الموبايل ولا زر الإرسال مهما العميل نزّل لتحت
+    function banner(show, stuck) {
         var b = document.getElementById("update-banner");
         if (!b && show) {
             b = document.createElement("div");
             b.id = "update-banner";
-            b.setAttribute("style", "position:fixed;bottom:76px;right:12px;left:12px;z-index:99;background:#111827;color:#fff;border-radius:12px;padding:10px 14px;text-align:center;font-weight:700");
-            b.textContent = "فيه تحديث جديد للمنصة، هيتطبق لوحده لما تخلص اللي في إيدك.";
-            document.body.appendChild(b);
+            b.setAttribute("style", "background:#111827;color:#fff;border-radius:12px;padding:12px 14px;text-align:center;font-weight:700;margin-bottom:14px;line-height:1.9");
+            var main = document.querySelector("main");
+            if (main)
+                main.insertBefore(b, main.firstChild);
+            else
+                document.body.appendChild(b);
         }
-        if (b)
-            b.style.display = show ? "block" : "none";
+        if (!b)
+            return;
+        if (show && stuck) {
+            b.innerHTML = "فيه تحديث جديد للمنصة والمتصفح لسه بيجيب النسخة القديمة." +
+                '<br><button class="btn small" id="update-reload-btn">حدّث الصفحة</button>';
+            var rb = document.getElementById("update-reload-btn");
+            if (rb)
+                rb.addEventListener("click", function () {
+                    location.replace(location.pathname + "?v=" + encodeURIComponent(stuckVersion) + "&t=" + Date.now());
+                });
+        }
+        else if (show) {
+            b.textContent = "فيه تحديث جديد للمنصة، هيتطبق لوحده لما تخلص اللي في إيدك.";
+        }
+        b.style.display = show ? "block" : "none";
     }
+    if (stuckVersion)
+        banner(true, true);
     function blocked() {
         if (CR_UPD.inFlight > 0 || CR_UPD.uncertain)
             return true;
@@ -1222,13 +1329,16 @@ search();
     }
     function tryApply() {
         if (!CR_UPD.pending || CR_UPD.pending === current) {
-            banner(false);
+            if (!stuckVersion)
+                banner(false);
             return;
         }
-        if (attempted() === CR_UPD.pending) {
-            banner(false);
+        if (attempted() === CR_UPD.pending || stuckVersion === CR_UPD.pending) {
+            // حارس الحلقة: جرّبنا النسخة دي مرة والمتصفح رجّع القديمة — نقف ونعرض زر يدوي
+            stuckVersion = CR_UPD.pending;
+            banner(true, true);
             return;
-        } // حارس الحلقة: جرّبنا النسخة دي والمتصفح رجّع القديمة
+        }
         if (blocked()) {
             banner(true);
             setTimeout(tryApply, 2000);
