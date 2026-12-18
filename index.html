@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>منصة الصنايعية — صنايعي موثوق في منطقتك</title>
+<meta name="description" content="ابحث عن صنايعي في مدينتك ومنطقتك حسب مهنته وتقييمات عملاء حقيقيين، وكلمه واتفق معاه قبل ما يتحرك.">
+<style>
+:root{--orange:#c2410c;--orange2:#ea580c;--dark:#1c1917;--bg:#faf7f2;--card:#fff;--muted:#78716c;--line:#e7e0d6;--green:#15803d;--red:#b91c1c}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--dark);padding-bottom:76px}
+header{background:linear-gradient(135deg,#292524,#1c1917);color:#fff;padding:22px 16px 18px;text-align:center}
+header h1{font-size:28px;color:#fb923c}
+header p{color:#d6d3d1;margin-top:6px;font-size:15px}
+main{max-width:760px;margin:0 auto;padding:16px 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.card h2{font-size:19px;margin-bottom:10px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 5px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #d6d3d1;border-radius:10px;font-size:16px;font-family:inherit;background:#fff}
+textarea{min-height:80px;resize:vertical}
+.btn{display:inline-block;width:100%;padding:13px;border:0;border-radius:11px;background:var(--orange);color:#fff;font-size:17px;font-weight:700;cursor:pointer;margin-top:14px;font-family:inherit}
+.btn:hover{background:var(--orange2)}
+.btn.secondary{background:#fff;color:var(--orange);border:2px solid var(--orange)}
+.btn.green{background:var(--green)}
+.btn.gray{background:#57534e}
+.btn.small{width:auto;padding:8px 14px;font-size:14px;margin-top:8px}
+.btn:disabled{opacity:.55;cursor:default}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.msg{padding:12px;border-radius:10px;margin-top:12px;font-size:15px;line-height:1.7;display:none}
+.msg.error{background:#fef2f2;color:var(--red);border:1px solid #fecaca;display:block}
+.msg.ok{background:#f0fdf4;color:var(--green);border:1px solid #bbf7d0;display:block}
+.msg.info{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;display:block}
+.craftsman{cursor:pointer}
+.craftsman h3{font-size:18px}
+.meta{color:var(--muted);font-size:14px;margin-top:4px;line-height:1.8}
+.badge{display:inline-block;background:#ffedd5;color:#9a3412;border-radius:20px;padding:2px 10px;font-size:13px;font-weight:700}
+.stars{color:#f59e0b;font-size:17px;letter-spacing:2px}
+.price{font-weight:800;color:var(--orange)}
+nav{position:fixed;bottom:0;right:0;left:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:10}
+nav button{flex:1;background:none;border:0;padding:10px 2px 12px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;font-family:inherit}
+nav button.active{color:var(--orange);border-top:3px solid var(--orange)}
+.tab{display:none}.tab.active{display:block}
+.agreement{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:14px;line-height:2;font-size:15px}
+.agreement li{margin-right:18px}
+.status{font-weight:800}
+.status.new{color:#b45309}.status.done{color:var(--green)}.status.cancelled{color:var(--red)}.status.stale{color:#7c2d12}
+.bigcall{display:block;text-align:center;background:var(--green);color:#fff;font-size:20px;font-weight:800;padding:16px;border-radius:12px;text-decoration:none;margin-top:12px}
+.wa{display:block;text-align:center;background:#fff;color:#128c4a;border:2px solid #25d366;font-size:16px;font-weight:700;padding:11px;border-radius:12px;text-decoration:none;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:7px 4px;text-align:right;vertical-align:top;word-break:break-word}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.stat b{display:block;font-size:22px;color:var(--orange)}
+.stat span{font-size:13px;color:var(--muted)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.filters button{border:1px solid var(--orange);background:#fff;color:var(--orange);border-radius:20px;padding:6px 14px;font-weight:700;cursor:pointer;font-family:inherit}
+.filters button.active{background:var(--orange);color:#fff}
+.review{border-top:1px solid var(--line);padding:10px 0}
+.empty{text-align:center;color:var(--muted);padding:26px 10px;line-height:1.9}
+.starbtn{background:none;border:0;font-size:34px;cursor:pointer;color:#d6d3d1;padding:0 2px}
+.starbtn.on{color:#f59e0b}
+@media(min-width:700px){header h1{font-size:34px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>منصة الصنايعية</h1>
+  <p>صنايعي في منطقتك، بتقييمات عملاء حقيقيين</p>
+</header>
+<main>
+
+<!-- البحث -->
+<section id="tab-search" class="tab active">
+  <div class="card">
+    <h2>ابحث عن صنايعي</h2>
+    <div class="row">
+      <div><label>المدينة</label><select id="s-city"></select></div>
+      <div><label>المنطقة</label><select id="s-district"></select></div>
+    </div>
+    <label>المهنة</label><select id="s-trade"></select>
+    <button class="btn" id="s-btn">ابحث</button>
+    <div class="msg" id="s-msg"></div>
+  </div>
+  <div id="s-results"></div>
+  <div id="profile"></div>
+</section>
+
+<!-- تسجيل صنايعي -->
+<section id="tab-register" class="tab">
+  <div class="card">
+    <h2>سجّل نفسك كصنايعي</h2>
+    <div class="agreement">
+      <b>قبل ما تسجل، اقرأ الاتفاق:</b>
+      <ul>
+        <li>التسجيل والظهور في المنصة مجاناً، ومفيش اشتراك شهري.</li>
+        <li>العميل بيطلبك من المنصة وبيكلمك، وبتتفقوا على السعر قبل ما تتحرك.</li>
+        <li>مفيش أي مبلغ مقدماً. بعد ما الشغلانة تتم وتقبض أجرك من العميل، بيتحسب عليك رسم منصة 30 جنيه عن كل طلب تم عن طريق المنصة.</li>
+        <li>الطلب اللي اتلغى أو ما تمش، مفيش عليه أي رسم.</li>
+        <li>العميل هو اللي بيقفل الطلب بعد الشغل بـ«تمت» مع كتابة المبلغ، أو «ملغي». مسؤوليتك تخلي العميل يقفل الطلب قبل ما تمشي.</li>
+        <li>طلب مفتوح عدى عليه أكتر من يومين بيبقى «معلق» وبيمنع وصول طلبات جديدة ليك لحد ما يتقفل.</li>
+        <li>3 رسوم غير مسددة بتوقف الحساب لحد السداد.</li>
+        <li>3 شكاوى مؤكدة من الإدارة بتطلعك برة المنصة.</li>
+        <li>تقييمات العملاء بتظهر في ملفك بعد كل شغلانة تمت.</li>
+      </ul>
+    </div>
+    <label>الاسم</label><input id="r-name" placeholder="اسمك بالكامل">
+    <label>رقم الموبايل</label><input id="r-phone" inputmode="tel" placeholder="01xxxxxxxxx">
+    <div class="row">
+      <div><label>المهنة</label><select id="r-trade"></select></div>
+      <div><label>سنين الخبرة</label><input id="r-years" type="number" min="0" max="60" value="0"></div>
+    </div>
+    <div class="row">
+      <div><label>المدينة</label><select id="r-city"></select></div>
+      <div><label>المنطقة</label><select id="r-district"></select></div>
+    </div>
+    <label>الأجر يبدأ من (جنيه) — اختياري</label><input id="r-price" type="number" min="0" placeholder="مثال: 150">
+    <label>نبذة عن شغلك</label><textarea id="r-bio" placeholder="اكتب خبرتك وأنواع الشغل اللي بتعمله"></textarea>
+    <button class="btn" id="r-btn">أوافق وأسجّل</button>
+    <div class="msg" id="r-msg"></div>
+  </div>
+</section>
+
+<!-- طلباتي -->
+<section id="tab-my" class="tab">
+  <div class="card">
+    <h2>طلباتي</h2>
+    <p class="meta">اكتب رقم الطلب اللي ظهرلك لما بعت الطلب، ورقم موبايلك.</p>
+    <label>رقم الطلب</label><input id="m-order" inputmode="numeric" placeholder="مثال: 12">
+    <label>رقم الموبايل</label><input id="m-phone" inputmode="tel" placeholder="01xxxxxxxxx">
+    <button class="btn" id="m-btn">اعرض الطلب</button>
+    <div class="msg" id="m-msg"></div>
+  </div>
+  <div id="m-result"></div>
+</section>
+
+<!-- طلبات واردة -->
+<section id="tab-inbox" class="tab">
+  <div class="card">
+    <h2>طلبات واردة</h2>
+    <p class="meta">للصنايعية المسجلين: اكتب رقم موبايلك المسجل عشان تشوف طلباتك وبياناتك.</p>
+    <label>رقم الموبايل المسجل</label><input id="i-phone" inputmode="tel" placeholder="01xxxxxxxxx">
+    <button class="btn" id="i-btn">دخول</button>
+    <div class="msg" id="i-msg"></div>
+  </div>
+  <div id="i-result"></div>
+</section>
+
+<!-- الإدارة -->
+<section id="tab-admin" class="tab">
+  <div class="card" id="admin-login">
+    <h2>الإدارة</h2>
+    <label>الإيميل</label><input id="a-email" type="email" placeholder="admin@example.com">
+    <label>كلمة السر</label><input id="a-pass" type="password">
+    <button class="btn" id="a-btn">تسجيل الدخول</button>
+    <button class="btn secondary" id="a-signup">إنشاء حساب إدارة جديد</button>
+    <div class="msg" id="a-msg"></div>
+  </div>
+  <div id="admin-panel"></div>
+</section>
+
+</main>
+<nav>
+  <button data-tab="search" class="active">ابحث</button>
+  <button data-tab="register">سجّل</button>
+  <button data-tab="my">طلباتي</button>
+  <button data-tab="inbox">طلبات واردة</button>
+  <button data-tab="admin">الإدارة</button>
+</nav>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
