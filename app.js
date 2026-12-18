@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let adminToken = sessionStorage.getItem("cr_admin_token") || "";
 let currentCraftsmanPhone = "";
+let currentCraftsmanPin = "";
 let currentJob = null;
 let reviewStars = 0;
 
@@ -39,7 +40,12 @@ const ERRORS = {
   not_done: "التقييم بيفتح بعد ما تأكد إن الشغلانة تمت.",
   already_reviewed: "قيّمت الطلب ده قبل كده.",
   duplicate_complaint: "عندك شكوى قيد المراجعة ضد الصنايعي ده بالفعل.",
-  forbidden: "الحساب ده مش من حسابات الإدارة."
+  forbidden: "الحساب ده مش من حسابات الإدارة.",
+  bad_pin_format: "الرقم السري لازم يكون 4 أرقام.",
+  bad_pin: "الرقم السري غلط. تأكد منه وحاول تاني.",
+  bad_credentials: "رقم الموبايل أو الرقم السري غلط. تأكد منهم وحاول تاني.",
+  pin_locked: "محاولات غلط كتير، الدخول مقفول مؤقتاً ربع ساعة. حاول بعدين.",
+  pin_setup_required: "حسابك محتاج تفعيل رقم سري من الإدارة الأول. تواصل مع إدارة المنصة."
 };
 function errText(e) {
   if (e && e.error && ERRORS[e.error]) return ERRORS[e.error];
@@ -191,7 +197,7 @@ $("r-btn").addEventListener("click", async () => {
   try {
     const price = $("r-price").value ? parseInt($("r-price").value, 10) : null;
     const res = await rpc("cr_register", {
-      p_name: $("r-name").value.trim(), p_phone: $("r-phone").value.trim(),
+      p_name: $("r-name").value.trim(), p_phone: $("r-phone").value.trim(), p_pin: $("r-pin").value.trim(),
       p_trade: $("r-trade").value, p_city: $("r-city").value,
       p_district: $("r-district").value, p_years: parseInt($("r-years").value || "0", 10),
       p_bio: $("r-bio").value.trim(), p_price_from: price
@@ -202,7 +208,7 @@ $("r-btn").addEventListener("click", async () => {
     } else if (res.error) {
       showMsg("r-msg", errText(res));
     } else {
-      showMsg("r-msg", "تم تسجيلك بنجاح. ملفك بقى ظاهر للعملاء في منطقتك، وطلباتك هتلاقيها في «طلبات واردة» برقم موبايلك.", "ok");
+      showMsg("r-msg", "تم تسجيلك بنجاح. ملفك بقى ظاهر للعملاء في منطقتك، وطلباتك هتلاقيها في «طلبات واردة» برقم موبايلك ورقمك السري.", "ok");
     }
   } catch (e) { showMsg("r-msg", "المنصة بتتجهز دلوقتي. حاول تاني بعد شوية."); }
   $("r-btn").disabled = false;
@@ -288,14 +294,15 @@ async function closeJob(outcome) {
 }
 
 // طلبات واردة + بياناتي
-$("i-btn").addEventListener("click", () => loadInbox($("i-phone").value.trim()));
-async function loadInbox(phone) {
+$("i-btn").addEventListener("click", () => loadInbox($("i-phone").value.trim(), $("i-pin").value.trim()));
+async function loadInbox(phone, pin) {
   hideMsg("i-msg"); $("i-result").innerHTML = "";
   if (!phone) { showMsg("i-msg", "اكتب رقم موبايلك المسجل."); return; }
+  if (!pin) { showMsg("i-msg", "اكتب رقمك السري."); return; }
   try {
-    const data = await rpc("cr_craftsman_home", { p_phone: phone });
-    if (data.error) { showMsg("i-msg", "الرقم ده مش مسجل عندنا كصنايعي. سجّل من تبويب «سجّل» أو تأكد من الرقم."); return; }
-    currentCraftsmanPhone = phone;
+    const data = await rpc("cr_craftsman_home", { p_phone: phone, p_pin: pin });
+    if (data.error) { showMsg("i-msg", errText(data)); return; }
+    currentCraftsmanPhone = phone; currentCraftsmanPin = pin;
     const c = data.craftsman;
     let html = '<div class="card"><h2>' + esc(c.name) + ' <span class="badge">' + esc(c.trade) + "</span></h2>" +
       '<div class="meta">' + esc(c.city) + " — " + esc(c.district) + " · " + esc(c.phone) + "</div>" +
@@ -331,6 +338,7 @@ function renderEditForm(c) {
     '<div><label>المنطقة</label><select id="e-district"></select></div></div>' +
     "<label>الأجر يبدأ من (جنيه)</label><input id='e-price' type='number' min='0' value='" + (c.price_from ?? "") + "'>" +
     "<label>نبذة عن شغلك</label><textarea id='e-bio'>" + esc(c.bio) + "</textarea>" +
+    "<label>رقم سري جديد (سيبه فاضي لو مش عاوز تغيّره)</label><input id='e-new-pin' inputmode='numeric' type='password' maxlength='4' placeholder='••••'>" +
     '<button class="btn" id="e-save">حفظ التعديلات</button><div class="msg" id="e-msg"></div>';
   fillSelect("e-trade", window.CR_TRADES); $("e-trade").value = c.trade;
   fillSelect("e-city", Object.keys(window.CR_CITIES)); $("e-city").value = c.city;
@@ -338,17 +346,21 @@ function renderEditForm(c) {
   $("e-city").addEventListener("change", () => fillDistricts("e-city", "e-district"));
   $("e-save").addEventListener("click", async () => {
     const newPhone = $("e-phone").value.trim();
+    const newPin = $("e-new-pin").value.trim();
     const res = await rpc("cr_update_profile", {
-      p_phone: currentCraftsmanPhone, p_name: $("e-name").value.trim(), p_new_phone: newPhone,
+      p_phone: currentCraftsmanPhone, p_pin: currentCraftsmanPin,
+      p_name: $("e-name").value.trim(), p_new_phone: newPhone,
       p_trade: $("e-trade").value, p_city: $("e-city").value, p_district: $("e-district").value,
       p_years: parseInt($("e-years").value || "0", 10), p_bio: $("e-bio").value.trim(),
-      p_price_from: $("e-price").value ? parseInt($("e-price").value, 10) : null
+      p_price_from: $("e-price").value ? parseInt($("e-price").value, 10) : null,
+      p_new_pin: newPin
     }).catch(() => ({error:"x"}));
     if (res.error === "duplicate_phone") showMsg("e-msg", "الرقم ده متسجل عندنا قبل كده. استخدم رقم تاني.");
     else if (res.error) showMsg("e-msg", errText(res));
     else {
       $("i-phone").value = newPhone;
-      await loadInbox(newPhone);
+      if (newPin) { currentCraftsmanPin = newPin; $("i-pin").value = newPin; }
+      await loadInbox(newPhone, currentCraftsmanPin);
       showMsg("i-msg", "بياناتك اتعدلت. دخولك بعد كده برقمك الجديد.", "ok");
     }
   });
@@ -368,25 +380,6 @@ $("a-btn").addEventListener("click", async () => {
     adminToken = data.access_token;
     sessionStorage.setItem("cr_admin_token", adminToken);
     loadAdmin();
-  } catch (e) { showMsg("a-msg", "حصلت مشكلة مؤقتة. حاول تاني."); }
-});
-$("a-signup").addEventListener("click", async () => {
-  hideMsg("a-msg");
-  try {
-    const res = await fetch(CFG.supabaseUrl + "/auth/v1/signup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "apikey": CFG.supabasePublishableKey },
-      body: JSON.stringify({ email: $("a-email").value.trim(), password: $("a-pass").value })
-    });
-    const data = await res.json();
-    if (!res.ok) { showMsg("a-msg", "مش قدرنا نعمل الحساب. تأكد من الإيميل وكلمة السر (6 حروف على الأقل)."); return; }
-    if (data.access_token) {
-      adminToken = data.access_token;
-      sessionStorage.setItem("cr_admin_token", adminToken);
-      loadAdmin();
-    } else {
-      showMsg("a-msg", "الحساب اتعمل. أكّد إيميلك من الرسالة اللي وصلتك، وبعدين سجّل دخول.", "ok");
-    }
   } catch (e) { showMsg("a-msg", "حصلت مشكلة مؤقتة. حاول تاني."); }
 });
 let adminData = null, adminFilter = "all";
@@ -437,11 +430,20 @@ function renderAdmin() {
     '<div class="review"><b>' + esc(c.name) + "</b> — " + (c.suspended ? "موقوف" : "نشط") +
     '<div class="meta">' + esc(c.trade) + " · " + esc(c.city) + " — " + esc(c.district) + " · " + esc(c.phone) + "</div>" +
     '<div class="meta">رسوم غير مسددة: ' + c.unpaid_fees + " · شكاوى مؤكدة: " + c.confirmed_complaints + "</div>" +
+    (c.has_pin ? "" : '<div class="msg info">الحساب ده لسه من غير رقم سري ومقفول لحد ما تفعّله.</div>') +
     '<button class="btn small ' + (c.suspended ? "" : "secondary") + '" data-suspend="' + c.id +
-    '" data-val="' + (c.suspended ? "0" : "1") + '">' + (c.suspended ? "تفعيل" : "إيقاف") + "</button></div>").join("")
+    '" data-val="' + (c.suspended ? "0" : "1") + '">' + (c.suspended ? "تفعيل" : "إيقاف") + "</button> " +
+    '<button class="btn small secondary" data-resetpin="' + c.id + '">تعيين رقم سري</button></div>').join("")
     : '<div class="empty">لسه مفيش صنايعية مسجلين.</div>';
   document.querySelectorAll("[data-suspend]").forEach(b => b.addEventListener("click", async () => {
     await rpc("cr_admin_set_suspended", { p_id: b.dataset.suspend, p_suspend: b.dataset.val === "1" }, adminToken).catch(() => null);
+    loadAdmin();
+  }));
+  document.querySelectorAll("[data-resetpin]").forEach(b => b.addEventListener("click", async () => {
+    const pin = prompt("اكتب رقم سري من 4 أرقام للصنايعي ده، وقولهوله بنفسك:");
+    if (!pin) return;
+    const res = await rpc("cr_admin_reset_pin", { p_id: b.dataset.resetpin, p_pin: pin.trim() }, adminToken).catch(() => ({error:"x"}));
+    alert(res.error ? errText(res) : "الرقم السري اتعيّن. الصنايعي يقدر يدخل بيه ويغيّره من بياناته.");
     loadAdmin();
   }));
   $("adm-out").addEventListener("click", () => {

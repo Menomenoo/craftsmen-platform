@@ -121,6 +121,8 @@ th{color:var(--orange);font-weight:900}
     </div>
     <label>الاسم</label><input id="r-name" placeholder="اسمك بالكامل">
     <label>رقم الموبايل</label><input id="r-phone" inputmode="tel" placeholder="01xxxxxxxxx">
+    <label>رقم سري من 4 أرقام (لدخول طلباتك)</label><input id="r-pin" inputmode="numeric" type="password" maxlength="4" placeholder="••••">
+    <p class="meta">احفظ الرقم السري كويس، هتحتاجه كل مرة تدخل «طلبات واردة».</p>
     <div class="row">
       <div><label>المهنة</label><select id="r-trade"></select></div>
       <div><label>سنين الخبرة</label><input id="r-years" type="number" min="0" max="60" value="0"></div>
@@ -153,8 +155,9 @@ th{color:var(--orange);font-weight:900}
 <section id="tab-inbox" class="tab">
   <div class="card">
     <h2>طلبات واردة</h2>
-    <p class="meta">للصنايعية المسجلين: اكتب رقم موبايلك المسجل عشان تشوف طلباتك وبياناتك.</p>
+    <p class="meta">للصنايعية المسجلين: اكتب رقم موبايلك المسجل ورقمك السري عشان تشوف طلباتك وبياناتك.</p>
     <label>رقم الموبايل المسجل</label><input id="i-phone" inputmode="tel" placeholder="01xxxxxxxxx">
+    <label>الرقم السري</label><input id="i-pin" inputmode="numeric" type="password" maxlength="4" placeholder="••••">
     <button class="btn" id="i-btn">دخول</button>
     <div class="msg" id="i-msg"></div>
   </div>
@@ -168,7 +171,6 @@ th{color:var(--orange);font-weight:900}
     <label>الإيميل</label><input id="a-email" type="email" placeholder="admin@example.com">
     <label>كلمة السر</label><input id="a-pass" type="password">
     <button class="btn" id="a-btn">تسجيل الدخول</button>
-    <button class="btn secondary" id="a-signup">إنشاء حساب إدارة جديد</button>
     <div class="msg" id="a-msg"></div>
   </div>
   <div id="admin-panel"></div>
