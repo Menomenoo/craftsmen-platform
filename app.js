@@ -310,8 +310,15 @@ async function loadInbox(phone, pin) {
       '<div class="meta">' + starsHtml(c.rating) + " " + (Number(c.rating) || 0) +
       " (" + c.reviews_count + " تقييم) · " + c.done_count + " شغلانة تمت</div>";
     if (c.suspended) html += '<div class="msg error">حسابك موقوف ومش بيستقبل طلبات جديدة. راجع رسومك غير المسددة أو تواصل مع الإدارة.</div>';
-    if (data.unpaid_fees > 0) html += '<div class="msg info">عليك رسوم منصة غير مسددة: ' +
-      data.unpaid_fees + " طلب بإجمالي " + data.unpaid_fees_total + " جنيه. سدّدها عشان حسابك يفضل شغال.</div>";
+    if (data.unpaid_fees > 0) {
+      const waText = encodeURIComponent("أهلاً، أنا " + c.name + " ورقم موبايلي المسجل " + c.phone +
+        ". حوّلت رسوم المنصة " + data.unpaid_fees_total + " جنيه فودافون كاش، برجاء تأكيد الاستلام.");
+      html += '<div class="msg info">عليك رسوم منصة غير مسددة: ' +
+        data.unpaid_fees + " طلب بإجمالي <b>" + data.unpaid_fees_total + " جنيه</b>.<br>" +
+        "حوّل المبلغ فودافون كاش على رقم إدارة المنصة: <b>01229597621</b><br>" +
+        "وبعد التحويل ابعت للإدارة على واتساب نفس الرقم باسمك ورقم موبايلك المسجل عشان يتسجل السداد على حسابك وحسابك يفضل شغال." +
+        '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/201229597621?text=' + waText + '">إبلاغ الإدارة بالسداد على واتساب</a></div>';
+    }
     html += '<button class="btn secondary" id="i-edit-open">تعديل بياناتي</button><div id="i-edit"></div></div>';
     html += '<div class="card"><h2>طلباتك الواردة</h2>';
     if (!data.jobs.length) html += '<div class="empty">لسه مفيش طلبات وصلتك. أول ما عميل يطلبك هتلاقي الطلب هنا.</div>';
