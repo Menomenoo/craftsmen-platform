@@ -1,6 +1,7 @@
 #!/bin/sh
 # قبل كل نشر: شغّل ./publish.sh — بيحدّث رقم نسخة الكاش بالتاريخ والوقت (القاهرة)
-# على style.css وconfig.js وdata.js وapp.js في index.html، فالموبايلات تجيب النسخة الجديدة.
+# على style.css وconfig.js وdata.js وapp.js وCR_VERSION وversion.json، فالموبايلات تجيب النسخة الجديدة
+# والصفحات المفتوحة تكتشفها وتتحدث لوحدها من غير ما تقطع كتابة أو إرسال.
 set -e
 cd "$(dirname "$0")"
 V=$(TZ=Africa/Cairo date +%Y%m%d%H%M)
@@ -8,6 +9,8 @@ V=$(TZ=Africa/Cairo date +%Y%m%d%H%M)
 OLD=$(grep -o 'app\.js?v=[^"]*' index.html | head -1 | sed 's/.*v=//')
 if [ "$OLD" = "$V" ]; then V="${V}$(TZ=Africa/Cairo date +%S)"; fi
 sed -i -E "s/(style\.css|config\.js|data\.js|app\.js)\?v=[^\"]*/\1?v=$V/g" index.html
+sed -i -E "s/window\.CR_VERSION=\"[^\"]*\"/window.CR_VERSION=\"$V\"/" index.html
+printf '{"version":"%s"}\n' "$V" > version.json
 echo "cache version: $V"
 grep -oE '(style\.css|config\.js|data\.js|app\.js)\?v=[^"]*' index.html
 # فحص: الأربعة بنفس الرقم

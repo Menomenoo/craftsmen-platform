@@ -117,10 +117,21 @@ function storageSet(k, v) { try {
     localStorage.setItem(k, v);
 }
 catch (e) { } }
+// حالة التحديث التلقائي: إرسال جارٍ / كتابة / نتيجة غير مؤكدة / تأكيد لسه ظاهر
+var CR_UPD = { inFlight: 0, dirty: {}, holdUntil: 0, uncertain: false, pending: "" };
+window.CR_UPD = CR_UPD;
 // طلب شبكة بـ XMLHttpRequest عشان يشتغل في المتصفحات الداخلية والقديمة، مع مهلة واضحة
 function httpPost(url, body, token) {
+    CR_UPD.inFlight++;
     return new Promise(function (resolve, reject) {
         var xhr = new XMLHttpRequest();
+        var settled = false;
+        var done = function (fn) { return function (v) { if (!settled) {
+            settled = true;
+            CR_UPD.inFlight--;
+        } fn(v); }; };
+        resolve = done(resolve);
+        reject = done(reject);
         xhr.open("POST", url, true);
         xhr.setRequestHeader("Content-Type", "application/json");
         xhr.setRequestHeader("apikey", CFG.supabasePublishableKey);
@@ -437,9 +448,13 @@ function openProfile(id) {
                                                 '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/2' + esc(res.craftsman_phone) + "?text=" + waText + '">أو ابعتله واتساب</a>' +
                                                 '<p class="meta" style="margin-top:10px">كلم الصنايعي واتفقوا على السعر قبل ما يتحرك. وبعد ما الشغل يخلص، ادخل «طلباتي» برقم الطلب وموبايلك وقولنا الشغلانة تمت ولا اتلغت، وقيّم الصنايعي.</p>';
                                         sendBtn_1.style.display = "none";
+                                        CR_UPD.uncertain = false;
+                                        CR_UPD.dirty = {};
+                                        CR_UPD.holdUntil = Date.now() + 8000;
                                         return [3 /*break*/, 8];
                                     case 7:
                                         e_3 = _a.sent();
+                                        CR_UPD.uncertain = true;
                                         showMsg("req-msg", "النت قطع ومش متأكدين الطلب اتحفظ ولا لا. اضغط «ابعت الطلب» تاني — لو كان اتحفظ هيرجعلك نفس رقم الطلب ومش هيتعمل طلب مكرر.");
                                         busy(sendBtn_1, false);
                                         return [3 /*break*/, 8];
@@ -690,30 +705,41 @@ function closeJob(outcome) {
                 case 3:
                     busy($("m-done"), false);
                     busy($("m-cancel"), false);
-                    if (!(res.error === "net")) return [3 /*break*/, 5];
+                    if (!(res.error === "net")) return [3 /*break*/, 8];
                     return [4 /*yield*/, rpc("cr_my_job", { p_order_no: currentJob.order_no, p_phone: phone })
                             .catch(function () { return null; })];
                 case 4:
                     chk = _a.sent();
-                    if (chk && !chk.error && chk.status !== "new") {
-                        showMsg("m-action-msg", "طلب رقم " + chk.order_no + " اتقفل واتسجل على السيرفر" +
-                            (chk.status === "done" ? " بمبلغ " + chk.amount + " جنيه." : " كملغي."), "ok");
-                        loadMyJob();
-                    }
-                    else {
-                        showMsg("m-action-msg", "النت قطع ومش متأكدين الإغلاق اتسجل ولا لا. اضغط تاني — مش هيتسجل رسم مرتين.");
-                    }
-                    return [3 /*break*/, 6];
+                    if (!(chk && !chk.error && chk.status !== "new")) return [3 /*break*/, 6];
+                    CR_UPD.uncertain = false;
+                    CR_UPD.dirty = {};
+                    CR_UPD.holdUntil = Date.now() + 8000;
+                    return [4 /*yield*/, loadMyJob()];
                 case 5:
-                    if (res.error)
-                        showMsg("m-action-msg", errText(res));
-                    else {
-                        showMsg("m-action-msg", "طلب رقم " + res.order_no + " اتسجل على السيرفر" +
-                            (res.status === "done" ? " بمبلغ " + res.amount + " جنيه." : " كملغي."), "ok");
-                        loadMyJob();
-                    }
-                    _a.label = 6;
-                case 6: return [2 /*return*/];
+                    _a.sent();
+                    showMsg("m-action-msg", "طلب رقم " + chk.order_no + " اتقفل واتسجل على السيرفر" +
+                        (chk.status === "done" ? " بمبلغ " + chk.amount + " جنيه." : " كملغي."), "ok");
+                    return [3 /*break*/, 7];
+                case 6:
+                    CR_UPD.uncertain = true;
+                    showMsg("m-action-msg", "النت قطع ومش متأكدين الإغلاق اتسجل ولا لا. اضغط تاني — مش هيتسجل رسم مرتين.");
+                    _a.label = 7;
+                case 7: return [3 /*break*/, 11];
+                case 8:
+                    if (!res.error) return [3 /*break*/, 9];
+                    showMsg("m-action-msg", errText(res));
+                    return [3 /*break*/, 11];
+                case 9:
+                    CR_UPD.uncertain = false;
+                    CR_UPD.dirty = {};
+                    CR_UPD.holdUntil = Date.now() + 8000;
+                    return [4 /*yield*/, loadMyJob()];
+                case 10:
+                    _a.sent();
+                    showMsg("m-action-msg", "طلب رقم " + res.order_no + " اتسجل على السيرفر" +
+                        (res.status === "done" ? " بمبلغ " + res.amount + " جنيه." : " كملغي."), "ok");
+                    _a.label = 11;
+                case 11: return [2 /*return*/];
             }
         });
     });
@@ -1133,6 +1159,112 @@ function decideComplaint(id, confirm, btn) {
 if (adminToken)
     loadAdmin();
 search();
+// ===== التحديث التلقائي على نفس الرابط =====
+// الصفحة تتحقق من version.json من غير كاش؛ لو فيه نسخة جديدة تتحدث مرة واحدة
+// بس لما مفيش كتابة ولا إرسال جارٍ ولا نتيجة غير مؤكدة ولا تأكيد لسه ظاهر.
+(function initAutoUpdate() {
+    var current = String(window.CR_VERSION || "");
+    if (!current)
+        return;
+    function attempted() { try {
+        return sessionStorage.getItem("cr_update_attempted") || "";
+    }
+    catch (e) {
+        return "";
+    } }
+    function setAttempted(v) { try {
+        if (v)
+            sessionStorage.setItem("cr_update_attempted", v);
+        else
+            sessionStorage.removeItem("cr_update_attempted");
+    }
+    catch (e) { } }
+    if (attempted() === current)
+        setAttempted(""); // وصلنا للنسخة الجديدة فعلاً
+    // تتبع الكتابة في خانات النص (طلب/مبلغ/بيانات) — الاختيارات لا تمنع التحديث
+    document.addEventListener("input", function (e) {
+        var t = e.target;
+        if (!t || !t.tagName)
+            return;
+        var tag = t.tagName.toLowerCase();
+        if (tag !== "input" && tag !== "textarea")
+            return;
+        var key = t.id || t.name || "field";
+        if (String(t.value || "").trim())
+            CR_UPD.dirty[key] = true;
+        else
+            delete CR_UPD.dirty[key];
+    }, true);
+    function banner(show) {
+        var b = document.getElementById("update-banner");
+        if (!b && show) {
+            b = document.createElement("div");
+            b.id = "update-banner";
+            b.setAttribute("style", "position:fixed;bottom:76px;right:12px;left:12px;z-index:99;background:#111827;color:#fff;border-radius:12px;padding:10px 14px;text-align:center;font-weight:700");
+            b.textContent = "فيه تحديث جديد للمنصة، هيتطبق لوحده لما تخلص اللي في إيدك.";
+            document.body.appendChild(b);
+        }
+        if (b)
+            b.style.display = show ? "block" : "none";
+    }
+    function blocked() {
+        if (CR_UPD.inFlight > 0 || CR_UPD.uncertain)
+            return true;
+        if (Date.now() < CR_UPD.holdUntil)
+            return true;
+        for (var k in CR_UPD.dirty)
+            if (CR_UPD.dirty[k])
+                return true;
+        var a = document.activeElement;
+        if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA"))
+            return true;
+        return false;
+    }
+    function tryApply() {
+        if (!CR_UPD.pending || CR_UPD.pending === current) {
+            banner(false);
+            return;
+        }
+        if (attempted() === CR_UPD.pending) {
+            banner(false);
+            return;
+        } // حارس الحلقة: جرّبنا النسخة دي والمتصفح رجّع القديمة
+        if (blocked()) {
+            banner(true);
+            setTimeout(tryApply, 2000);
+            return;
+        }
+        banner(false);
+        setAttempted(CR_UPD.pending);
+        var sep = location.pathname.indexOf("?") >= 0 ? "&" : "?";
+        location.replace(location.pathname + sep + "v=" + encodeURIComponent(CR_UPD.pending));
+    }
+    function check() {
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", "version.json?t=" + Date.now(), true);
+        try {
+            xhr.setRequestHeader("Cache-Control", "no-cache");
+        }
+        catch (e) { }
+        xhr.timeout = 10000;
+        xhr.onload = function () {
+            try {
+                var v = String(JSON.parse(xhr.responseText).version || "");
+                if (v && v !== current) {
+                    CR_UPD.pending = v;
+                    tryApply();
+                }
+            }
+            catch (e) { }
+        };
+        xhr.send();
+    }
+    window.CR_CHECK_UPDATE = check;
+    setInterval(check, 60000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden)
+        check(); });
+    setTimeout(check, 5000);
+})();
 window.CR_APP_READY = true;
 var wd = document.getElementById("load-warning");
 if (wd)
