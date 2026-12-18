@@ -45,8 +45,7 @@ const ERRORS = {
   bad_pin: "الرقم السري غلط. تأكد منه وحاول تاني.",
   bad_credentials: "رقم الموبايل أو الرقم السري غلط. تأكد منهم وحاول تاني.",
   pin_locked: "محاولات غلط كتير، الدخول مقفول مؤقتاً ربع ساعة. حاول بعدين.",
-  pin_setup_required: "دي أول مرة تدخل، فعّل رقمك السري الأول.",
-  pin_already_set: "الرقم السري متفعّل قبل كده. ادخل بيه من فوق."
+  pin_setup_required: "حسابك لسه ما اتفعّلش برقم سري. تواصل مع إدارة المنصة عشان تفعّله بعد التأكد من هويتك."
 };
 function errText(e) {
   if (e && e.error && ERRORS[e.error]) return ERRORS[e.error];
@@ -299,10 +298,10 @@ $("i-btn").addEventListener("click", () => loadInbox($("i-phone").value.trim(), 
 async function loadInbox(phone, pin) {
   hideMsg("i-msg"); $("i-result").innerHTML = "";
   if (!phone) { showMsg("i-msg", "اكتب رقم موبايلك المسجل."); return; }
-  if (!pin) pin = ""; // الحسابات القديمة من غير رقم سري هتفعّله أول دخول
+  if (!pin) pin = "";
   try {
     const data = await rpc("cr_craftsman_home", { p_phone: phone, p_pin: pin });
-    if (data.error === "pin_setup_required") { renderPinSetup(phone); return; }
+    if (data.error === "pin_setup_required") { renderPinContactAdmin(); return; }
     if (data.error) { showMsg("i-msg", errText(data)); return; }
     currentCraftsmanPhone = phone; currentCraftsmanPin = pin;
     const c = data.craftsman;
@@ -329,24 +328,11 @@ async function loadInbox(phone, pin) {
     $("i-edit-open").addEventListener("click", () => renderEditForm(c));
   } catch (e) { showMsg("i-msg", "المنصة بتتجهز دلوقتي. حاول تاني بعد شوية."); }
 }
-function renderPinSetup(phone) {
+function renderPinContactAdmin() {
   hideMsg("i-msg");
-  $("i-result").innerHTML = '<div class="card"><h2>فعّل رقمك السري</h2>' +
-    '<p class="meta">حسابك مسجل من قبل ما نضيف الرقم السري. اختر رقم سري من 4 أرقام دلوقتي، وهتحتاجه كل مرة تدخل طلباتك.</p>' +
-    "<label>رقم سري جديد</label><input id='i-new-pin' inputmode='numeric' type='password' maxlength='4' placeholder='••••'>" +
-    "<label>اكتبه تاني للتأكيد</label><input id='i-new-pin2' inputmode='numeric' type='password' maxlength='4' placeholder='••••'>" +
-    '<button class="btn" id="i-set-pin">تفعيل الرقم السري والدخول</button>' +
-    '<div class="msg" id="i-set-msg"></div></div>';
-  $("i-set-pin").addEventListener("click", async () => {
-    const pin = $("i-new-pin").value.trim();
-    if (!/^[0-9]{4}$/.test(pin)) { showMsg("i-set-msg", "الرقم السري لازم يكون 4 أرقام."); return; }
-    if (pin !== $("i-new-pin2").value.trim()) { showMsg("i-set-msg", "الرقمين مش زي بعض. اكتبهم تاني."); return; }
-    const res = await rpc("cr_set_pin_first", { p_phone: phone, p_pin: pin }).catch(() => ({error:"x"}));
-    if (res.error) { showMsg("i-set-msg", errText(res)); return; }
-    $("i-pin").value = pin;
-    await loadInbox(phone, pin);
-    showMsg("i-msg", "رقمك السري اتفعّل. احفظه كويس، هتحتاجه كل مرة.", "ok");
-  });
+  $("i-result").innerHTML = '<div class="card"><h2>حسابك محتاج تفعيل</h2>' +
+    '<p class="meta" style="line-height:1.9">حسابك مسجل من قبل ما نضيف الرقم السري، فهو مقفول مؤقتاً لحماية بيانات عملائك. ' +
+    'تواصل مع إدارة المنصة على واتساب من نفس رقم موبايلك المسجل، والإدارة هتتأكد من هويتك وتفعّل لك رقم سري تدخل بيه وتغيّره بعد كده من «بياناتي».</p></div>';
 }
 function renderEditForm(c) {
   $("i-edit").innerHTML =
@@ -429,6 +415,7 @@ function renderAdmin() {
     '<input id="adm-search" placeholder="ابحث باسم العميل أو رقمه">' +
     '<div class="filters">' + filters + '</div><div id="adm-jobs"></div></div>' +
     '<div class="card"><h2>الشكاوى</h2><div id="adm-complaints"></div></div>' +
+    '<div class="card"><h2>التقييمات</h2><div id="adm-reviews"></div></div>' +
     '<div class="card"><h2>الصنايعية</h2><div id="adm-craftsmen"></div></div>' +
     '<button class="btn gray" id="adm-out">تسجيل الخروج</button>';
   renderAdminJobs("");
@@ -443,10 +430,23 @@ function renderAdmin() {
     '<p style="line-height:1.8">' + esc(x.text) + "</p>" +
     (x.status === "pending"
       ? '<button class="btn small" data-confirm="' + x.id + '">تأكيد الشكوى</button> ' +
-        '<button class="btn small secondary" data-reject="' + x.id + '">رفض</button>' : "") +
+        '<button class="btn small secondary" data-reject="' + x.id + '">رفض</button> ' : "") +
+    '<button class="btn small danger" data-del-complaint="' + x.id + '">حذف الشكوى</button>' +
     "</div>").join("") : '<div class="empty">مفيش شكاوى.</div>';
   document.querySelectorAll("[data-confirm]").forEach(b => b.addEventListener("click", () => decideComplaint(b.dataset.confirm, true)));
   document.querySelectorAll("[data-reject]").forEach(b => b.addEventListener("click", () => decideComplaint(b.dataset.reject, false)));
+  document.querySelectorAll("[data-del-complaint]").forEach(b => b.addEventListener("click", () =>
+    adminDelete("cr_admin_delete_complaint", { p_id: b.dataset.delComplaint },
+      "متأكد إنك عاوز تمسح الشكوى دي نهائياً؟ لو كانت مؤكدة، حذفها ممكن يرفع الإيقاف عن الصنايعي.")));
+  $("adm-reviews").innerHTML = (d.reviews && d.reviews.length) ? d.reviews.map(r =>
+    '<div class="review"><b>' + esc(r.craftsman_name) + "</b> — " + starsHtml(r.stars) +
+    '<div class="meta">طلب ' + r.order_no + " · " + fmtDate(r.created_at) + "</div>" +
+    (r.comment ? '<p style="line-height:1.8">' + esc(r.comment) + "</p>" : "") +
+    '<button class="btn small danger" data-del-review="' + r.id + '">حذف التقييم</button></div>').join("")
+    : '<div class="empty">مفيش تقييمات.</div>';
+  document.querySelectorAll("[data-del-review]").forEach(b => b.addEventListener("click", () =>
+    adminDelete("cr_admin_delete_review", { p_id: b.dataset.delReview },
+      "متأكد إنك عاوز تمسح التقييم ده نهائياً؟")) );
   $("adm-craftsmen").innerHTML = d.craftsmen.length ? d.craftsmen.map(c =>
     '<div class="review"><b>' + esc(c.name) + "</b> — " + (c.suspended ? "موقوف" : "نشط") +
     '<div class="meta">' + esc(c.trade) + " · " + esc(c.city) + " — " + esc(c.district) + " · " + esc(c.phone) + "</div>" +
@@ -454,7 +454,8 @@ function renderAdmin() {
     (c.has_pin ? "" : '<div class="msg info">الحساب ده لسه من غير رقم سري ومقفول لحد ما تفعّله.</div>') +
     '<button class="btn small ' + (c.suspended ? "" : "secondary") + '" data-suspend="' + c.id +
     '" data-val="' + (c.suspended ? "0" : "1") + '">' + (c.suspended ? "تفعيل" : "إيقاف") + "</button> " +
-    '<button class="btn small secondary" data-resetpin="' + c.id + '">تعيين رقم سري</button></div>').join("")
+    '<button class="btn small secondary" data-resetpin="' + c.id + '">تعيين رقم سري</button> ' +
+    '<button class="btn small danger" data-del-craftsman="' + c.id + '" data-name="' + esc(c.name) + '">حذف الصنايعي</button></div>').join("")
     : '<div class="empty">لسه مفيش صنايعية مسجلين.</div>';
   document.querySelectorAll("[data-suspend]").forEach(b => b.addEventListener("click", async () => {
     await rpc("cr_admin_set_suspended", { p_id: b.dataset.suspend, p_suspend: b.dataset.val === "1" }, adminToken).catch(() => null);
@@ -467,6 +468,9 @@ function renderAdmin() {
     alert(res.error ? errText(res) : "الرقم السري اتعيّن. الصنايعي يقدر يدخل بيه ويغيّره من بياناته.");
     loadAdmin();
   }));
+  document.querySelectorAll("[data-del-craftsman]").forEach(b => b.addEventListener("click", () =>
+    adminDelete("cr_admin_delete_craftsman", { p_id: b.dataset.delCraftsman },
+      "متأكد إنك عاوز تمسح الصنايعي «" + b.dataset.name + "» نهائياً؟ كل طلباته وتقييماته وشكاواه هتتمسح معاه ومش هترجع.")));
   $("adm-out").addEventListener("click", () => {
     adminToken = ""; sessionStorage.removeItem("cr_admin_token");
     $("admin-panel").innerHTML = ""; $("admin-login").style.display = "block";
@@ -484,14 +488,24 @@ function renderAdminJobs(q) {
     '<p style="line-height:1.8">' + esc(j.description) + "</p>" +
     (j.amount != null ? '<div class="meta">المبلغ: <b>' + j.amount + " جنيه</b></div>" : "") +
     (j.status === "done" && !j.fee_paid
-      ? '<button class="btn small" data-fee="' + j.order_no + '">تم تحصيل الرسم</button>'
+      ? '<button class="btn small" data-fee="' + j.order_no + '">تم تحصيل الرسم</button> '
       : (j.status === "done" ? '<div class="meta">الرسم اتسدد</div>' : "")) +
+    '<button class="btn small danger" data-del-job="' + j.order_no + '">حذف الطلب</button>' +
     "</div>").join("")
     : '<div class="empty">مفيش طلبات في الاختيار ده.</div>';
   document.querySelectorAll("[data-fee]").forEach(b => b.addEventListener("click", async () => {
     await rpc("cr_admin_mark_fee_paid", { p_order_no: parseInt(b.dataset.fee, 10) }, adminToken).catch(() => null);
     loadAdmin();
   }));
+  document.querySelectorAll("[data-del-job]").forEach(b => b.addEventListener("click", () =>
+    adminDelete("cr_admin_delete_job", { p_order_no: parseInt(b.dataset.delJob, 10) },
+      "متأكد إنك عاوز تمسح الطلب رقم " + b.dataset.delJob + " نهائياً؟ التقييم والرسم المرتبطين بيه هيتمسحوا معاه.")));
+}
+async function adminDelete(fn, args, confirmText) {
+  if (!confirm(confirmText)) return;
+  const res = await rpc(fn, args, adminToken).catch(() => ({error:"x"}));
+  if (res.error) alert(errText(res));
+  loadAdmin();
 }
 async function decideComplaint(id, confirm) {
   await rpc("cr_admin_decide_complaint", { p_id: id, p_confirm: confirm }, adminToken).catch(() => null);
