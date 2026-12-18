@@ -34,6 +34,33 @@ function storageSet(k, v) { try { if (v) localStorage.setItem(k, v); else localS
 // عشان لو الصفحة اتقفلت قبل التأكيد نقدر نتحقق من السيرفر من غير طلب مكرر
 function pendingAttempt() { return storageGet("cr_pending_attempt"); }
 function setPendingAttempt(id) { storageSet("cr_pending_attempt", id || ""); }
+// بعد نجاح التحقق: الطلب مسجّل بالفعل — نقفل الإرسال للمحاولة دي لحد ما العميل
+// يختار صراحة «ابدأ طلب جديد»، عشان نفس البيانات ما تعملش طلب مكرر
+let verifiedOrder = null;
+function applyVerifiedLock() {
+  const sendBtn = document.getElementById("req-send");
+  if (!sendBtn || !verifiedOrder) return;
+  sendBtn.disabled = true;
+  hideMsg("req-msg");
+  const done = document.getElementById("req-done");
+  if (done) done.innerHTML =
+    '<div class="msg ok">طلبك مسجّل بالفعل برقم <b>' + verifiedOrder + "</b>، مش محتاج تبعته تاني.</div>" +
+    '<button class="btn" id="req-new">ابدأ طلب جديد</button>';
+  const nb = document.getElementById("req-new");
+  if (nb) nb.addEventListener("click", startNewRequest);
+}
+function startNewRequest() {
+  verifiedOrder = null;
+  const box = document.getElementById("pending-check");
+  if (box) box.style.display = "none";
+  const sendBtn = document.getElementById("req-send");
+  if (sendBtn) { sendBtn.disabled = false; sendBtn.style.display = ""; }
+  const done = document.getElementById("req-done");
+  if (done) done.innerHTML = "";
+  const desc = document.getElementById("req-desc");
+  if (desc) { desc.value = ""; desc.focus(); }
+  if (document.getElementById("req-msg")) hideMsg("req-msg");
+}
 // حالة التحديث التلقائي: إرسال جارٍ / كتابة / نتيجة غير مؤكدة / تأكيد لسه ظاهر
 const CR_UPD = { inFlight: 0, dirty: {}, holdUntil: 0, uncertain: false, pending: "" };
 window.CR_UPD = CR_UPD;
@@ -234,7 +261,9 @@ async function openProfile(id) {
     // لأننا ما بنخزنش بياناتها ومش عارفين دي إعادة لنفس الشغلانة ولا شغلانة جديدة.
     // العميل يتحقق من المعلّق الأول، وبعدها يبعت صراحة بمعرّف جديد.
     let attemptId = "";
+    applyVerifiedLock();
     if (sendBtn) sendBtn.addEventListener("click", async () => {
+      if (verifiedOrder) { applyVerifiedLock(); return; }
       hideMsg("req-msg");
       if (!attemptId && pendingAttempt()) {
         renderPendingCheck();
@@ -317,11 +346,18 @@ function renderPendingCheck() {
       if (res.error) { showMsg("pending-check-msg", errText(res)); return; }
       setPendingAttempt("");
       CR_UPD.uncertain = false;
+      verifiedOrder = res.order_no;
+      hideMsg("pending-check-msg");
+      const h = box.querySelector("h2"); if (h) h.textContent = "طلبك مسجّل بالفعل";
+      const p = box.querySelector("p"); if (p) p.style.display = "none";
       $("pending-check-done").innerHTML =
-        '<div class="msg ok">طلبك اتسجل برقم <b>' + res.order_no + "</b>. احفظ الرقم ده عشان تتابع طلبك من «طلباتي».</div>" +
+        '<div class="msg ok">طلبك مسجّل بالفعل برقم <b>' + res.order_no + "</b>، مش محتاج تبعته تاني.</div>" +
         '<a class="bigcall" href="tel:' + esc(res.craftsman_phone) + '">لازم تتصل بالصنايعي دلوقتي<br>' + esc(res.craftsman_phone) + "</a>" +
-        '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/2' + esc(res.craftsman_phone) + '">أو ابعتله واتساب</a>';
+        '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/2' + esc(res.craftsman_phone) + '">أو ابعتله واتساب</a>' +
+        '<button class="btn" id="pending-new-btn">ابدأ طلب جديد</button>';
+      $("pending-new-btn").addEventListener("click", startNewRequest);
       btn.style.display = "none";
+      applyVerifiedLock(); // يقفل زر إرسال الشغلانة المكتوبة ويشيل رسالة إعادة الإرسال
     } catch (e) {
       busy(btn, false);
       CR_UPD.uncertain = true;
