@@ -186,8 +186,21 @@ th{color:var(--orange);font-weight:900}
   <button data-tab="inbox"><svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg>طلبات واردة</button>
   <button data-tab="admin"><svg viewBox="0 0 24 24"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z"/></svg>الإدارة</button>
 </nav>
-<script src="config.js"></script>
-<script src="data.js"></script>
-<script src="app.js"></script>
+<script>
+// تنقل فوري مستقل: التبويبات تشتغل حتى لو ملف التطبيق اتأخر أو وقع في متصفح داخلي
+function goTab(name){
+  var tabs=document.querySelectorAll(".tab");
+  for(var i=0;i<tabs.length;i++)tabs[i].classList.remove("active");
+  var t=document.getElementById("tab-"+name); if(t)t.classList.add("active");
+  var btns=document.querySelectorAll("nav button");
+  for(var j=0;j<btns.length;j++)btns[j].classList.toggle("active",btns[j].getAttribute("data-tab")===name);
+  window.scrollTo(0,0);
+}
+(function(){var btns=document.querySelectorAll("nav button");
+  for(var i=0;i<btns.length;i++)(function(b){b.addEventListener("click",function(){goTab(b.getAttribute("data-tab"));});})(btns[i]);})();
+</script>
+<script src="config.js?v=20261218b"></script>
+<script src="data.js?v=20261218b"></script>
+<script src="app.js?v=20261218b"></script>
 </body>
 </html>

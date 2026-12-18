@@ -2,7 +2,9 @@
 const CFG = window.CR_CONFIG;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let adminToken = sessionStorage.getItem("cr_admin_token") || "";
+let adminToken = "";
+try { adminToken = sessionStorage.getItem("cr_admin_token") || ""; } catch (e) { adminToken = ""; }
+function saveAdminToken(v) { try { if (v) sessionStorage.setItem("cr_admin_token", v); else sessionStorage.removeItem("cr_admin_token"); } catch (e) {} }
 let currentCraftsmanPhone = "";
 let currentCraftsmanPin = "";
 let currentJob = null;
@@ -208,7 +210,9 @@ $("r-btn").addEventListener("click", async () => {
     } else if (res.error) {
       showMsg("r-msg", errText(res));
     } else {
-      showMsg("r-msg", "تم تسجيلك بنجاح. ملفك بقى ظاهر للعملاء في منطقتك، وطلباتك هتلاقيها في «طلبات واردة» برقم موبايلك ورقمك السري.", "ok");
+      $("i-phone").value = $("r-phone").value.trim(); $("i-pin").value = $("r-pin").value.trim();
+      showMsg("r-msg", "تم تسجيلك بنجاح. ملفك بقى ظاهر للعملاء في منطقتك، وطلباتك هتلاقيها في «طلبات واردة» برقم موبايلك ورقمك السري." +
+        '<br><button class="btn small" onclick="goTab(\'inbox\')">افتح طلبات واردة</button>', "ok");
     }
   } catch (e) { showMsg("r-msg", "المنصة بتتجهز دلوقتي. حاول تاني بعد شوية."); }
   $("r-btn").disabled = false;
@@ -392,7 +396,7 @@ $("a-btn").addEventListener("click", async () => {
     const data = await res.json();
     if (!res.ok || !data.access_token) { showMsg("a-msg", "الإيميل أو كلمة السر غلط."); return; }
     adminToken = data.access_token;
-    sessionStorage.setItem("cr_admin_token", adminToken);
+    saveAdminToken(adminToken);
     loadAdmin();
   } catch (e) { showMsg("a-msg", "حصلت مشكلة مؤقتة. حاول تاني."); }
 });
@@ -479,7 +483,7 @@ function renderAdmin() {
     adminDelete("cr_admin_delete_craftsman", { p_id: b.dataset.delCraftsman },
       "متأكد إنك عاوز تمسح الصنايعي «" + b.dataset.name + "» نهائياً؟ كل طلباته وتقييماته وشكاواه هتتمسح معاه ومش هترجع.")));
   $("adm-out").addEventListener("click", () => {
-    adminToken = ""; sessionStorage.removeItem("cr_admin_token");
+    adminToken = ""; saveAdminToken("");
     $("admin-panel").innerHTML = ""; $("admin-login").style.display = "block";
   });
 }
