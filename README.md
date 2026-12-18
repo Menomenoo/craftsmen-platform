@@ -11,3 +11,8 @@
 - الإدارة: سجّل دخول من تبويب «الإدارة» بإيميل وكلمة سر Supabase Auth،
   ولازم الإيميل يكون مضافاً في جدول `cr_admins`:
   `insert into public.cr_admins(email) values ('you@example.com');`
+
+## تعديل كود الواجهة
+- المصدر `app.src.js` — عدّله هو، و`app.js` مولّد منه بصيغة ES5 عشان المتصفحات الداخلية (فيسبوك) والقديمة.
+- إعادة التوليد: `tsc app.src.js --allowJs --target ES5 --module none --outFile /tmp/app.es5.js --lib ES5,DOM` ثم ضع ترويسة التحذير وPromise البديلة (في أول `app.js` الحالي) قبل الناتج.
+- بعد أي تعديل: `node test/journey-test.cjs` و`node test/compat-test.cjs`، وارفع رقم نسخة `?v=` في `index.html` لكسر الكاش.
