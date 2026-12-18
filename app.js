@@ -1,7 +1,10 @@
 "use strict";
+if (window.NodeList && !NodeList.prototype.forEach) {
+  NodeList.prototype.forEach = function (cb) { for (var i = 0; i < this.length; i++) cb(this[i], i); };
+}
 const CFG = window.CR_CONFIG;
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const esc = s => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let adminToken = "";
 try { adminToken = sessionStorage.getItem("cr_admin_token") || ""; } catch (e) { adminToken = ""; }
 function saveAdminToken(v) { try { if (v) sessionStorage.setItem("cr_admin_token", v); else sessionStorage.removeItem("cr_admin_token"); } catch (e) {} }
@@ -59,7 +62,7 @@ function starsHtml(n) {
 }
 function fmtDate(s) {
   try { return new Date(s).toLocaleDateString("ar-EG", {day:"numeric", month:"short", year:"numeric"}); }
-  catch { return ""; }
+  catch (e) { return ""; }
 }
 function statusText(j) {
   if (j.status === "done") return '<span class="status done">تمت</span>';
@@ -73,7 +76,9 @@ document.querySelectorAll("nav button").forEach(b => b.addEventListener("click",
 function goTab(name) {
   document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
   $("tab-" + name).classList.add("active");
-  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll("nav button").forEach(b => {
+    if (b.dataset.tab === name) b.classList.add("active"); else b.classList.remove("active");
+  });
   window.scrollTo(0, 0);
 }
 
@@ -354,7 +359,7 @@ function renderEditForm(c) {
     "<div><label>سنين الخبرة</label><input id='e-years' type='number' min='0' max='60' value='" + c.years + "'></div></div>" +
     '<div class="row"><div><label>المدينة</label><select id="e-city"></select></div>' +
     '<div><label>المنطقة</label><select id="e-district"></select></div></div>' +
-    "<label>الأجر يبدأ من (جنيه)</label><input id='e-price' type='number' min='0' value='" + (c.price_from ?? "") + "'>" +
+    "<label>الأجر يبدأ من (جنيه)</label><input id='e-price' type='number' min='0' value='" + (c.price_from === null || c.price_from === undefined ? "" : c.price_from) + "'>" +
     "<label>نبذة عن شغلك</label><textarea id='e-bio'>" + esc(c.bio) + "</textarea>" +
     "<label>رقم سري جديد (سيبه فاضي لو مش عاوز تغيّره)</label><input id='e-new-pin' inputmode='numeric' type='password' maxlength='4' placeholder='••••'>" +
     '<button class="btn" id="e-save">حفظ التعديلات</button><div class="msg" id="e-msg"></div>';

@@ -193,14 +193,14 @@ function goTab(name){
   for(var i=0;i<tabs.length;i++)tabs[i].classList.remove("active");
   var t=document.getElementById("tab-"+name); if(t)t.classList.add("active");
   var btns=document.querySelectorAll("nav button");
-  for(var j=0;j<btns.length;j++)btns[j].classList.toggle("active",btns[j].getAttribute("data-tab")===name);
+  for(var j=0;j<btns.length;j++){if(btns[j].getAttribute("data-tab")===name)btns[j].classList.add("active");else btns[j].classList.remove("active");}
   window.scrollTo(0,0);
 }
 (function(){var btns=document.querySelectorAll("nav button");
   for(var i=0;i<btns.length;i++)(function(b){b.addEventListener("click",function(){goTab(b.getAttribute("data-tab"));});})(btns[i]);})();
 </script>
-<script src="config.js?v=20261218b"></script>
-<script src="data.js?v=20261218b"></script>
-<script src="app.js?v=20261218b"></script>
+<script src="config.js?v=20261218c"></script>
+<script src="data.js?v=20261218c"></script>
+<script src="app.js?v=20261218c"></script>
 </body>
 </html>
