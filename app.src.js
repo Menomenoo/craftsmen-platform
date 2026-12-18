@@ -51,6 +51,14 @@ function httpPost(url, body, token) {
   });
 }
 function rpc(fn, args, token) { return httpPost(CFG.supabaseUrl + "/rest/v1/rpc/" + fn, args || {}, token); }
+// معرّف ثابت لمحاولة إرسال الطلب: إعادة الإرسال بعد قطع النت ترجع نفس رقم الطلب
+function newAttemptId() {
+  try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0, v = c === "x" ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
 function netMsg(e) {
   if (e && e.message === "timeout") return "النت بطيء والطلب أخد وقت طويل. تأكد من الشبكة وحاول تاني.";
   if (e && e.message === "offline") return "مفيش اتصال بالنت دلوقتي. تأكد من الشبكة وحاول تاني.";
@@ -210,15 +218,24 @@ async function openProfile(id) {
       $("req-form").style.display = "block"; openBtn.style.display = "none";
     });
     const sendBtn = $("req-send");
+    let attemptId = "";
+    ["req-name", "req-phone", "req-desc"].forEach(fid => {
+      const f = $(fid); if (f) f.addEventListener("input", () => { attemptId = ""; });
+    });
     if (sendBtn) sendBtn.addEventListener("click", async () => {
       hideMsg("req-msg"); busy(sendBtn, true);
+      if (!attemptId) attemptId = newAttemptId();
+      const payload = {
+        p_craftsman_id: id,
+        p_client_name: $("req-name").value.trim(),
+        p_client_phone: normPhone($("req-phone").value),
+        p_description: $("req-desc").value.trim(),
+        p_attempt_id: attemptId
+      };
       try {
-        const res = await rpc("cr_create_job", {
-          p_craftsman_id: id,
-          p_client_name: $("req-name").value.trim(),
-          p_client_phone: normPhone($("req-phone").value),
-          p_description: $("req-desc").value.trim()
-        });
+        let res;
+        try { res = await rpc("cr_create_job", payload); }
+        catch (e1) { res = await rpc("cr_create_job", payload); }
         if (res.error) { showMsg("req-msg", errText(res)); busy(sendBtn, false); return; }
         const waText = encodeURIComponent(
           "أهلاً " + res.craftsman_name + "، أنا " + $("req-name").value.trim() +
@@ -230,7 +247,10 @@ async function openProfile(id) {
           '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/2' + esc(res.craftsman_phone) + "?text=" + waText + '">أو ابعتله واتساب</a>' +
           '<p class="meta" style="margin-top:10px">كلم الصنايعي واتفقوا على السعر قبل ما يتحرك. وبعد ما الشغل يخلص، ادخل «طلباتي» برقم الطلب وموبايلك وقولنا الشغلانة تمت ولا اتلغت، وقيّم الصنايعي.</p>';
         sendBtn.style.display = "none";
-      } catch (e) { showMsg("req-msg", netMsg(e)); busy(sendBtn, false); }
+      } catch (e) {
+        showMsg("req-msg", "النت قطع ومش متأكدين الطلب اتحفظ ولا لا. اضغط «ابعت الطلب» تاني — لو كان اتحفظ هيرجعلك نفس رقم الطلب ومش هيتعمل طلب مكرر.");
+        busy(sendBtn, false);
+      }
     });
   } catch (e) {
     $("profile").innerHTML = "";
@@ -353,12 +373,31 @@ async function closeJob(outcome) {
     showMsg("m-action-msg", "اكتب المبلغ اللي دفعته للصنايعي."); return;
   }
   busy($("m-done"), true); busy($("m-cancel"), true);
-  const res = await rpc("cr_close_job", { p_order_no: currentJob.order_no, p_phone: phone,
-    p_outcome: outcome, p_amount: amount }).catch(e => ({error:"net", net:e}));
+  const payload = { p_order_no: currentJob.order_no, p_phone: phone,
+    p_outcome: outcome, p_amount: amount };
+  let res = await rpc("cr_close_job", payload).catch(e => ({error:"net", net:e}));
+  if (res.error === "net") {
+    // إعادة نفس الإغلاق آمنة: السيرفر يرجع المسجل من غير رسم تاني
+    res = await rpc("cr_close_job", payload).catch(e => ({error:"net", net:e}));
+  }
   busy($("m-done"), false); busy($("m-cancel"), false);
-  if (res.error === "net") showMsg("m-action-msg", netMsg(res.net));
+  if (res.error === "net") {
+    const chk = await rpc("cr_my_job", { p_order_no: currentJob.order_no, p_phone: phone })
+      .catch(() => null);
+    if (chk && !chk.error && chk.status !== "new") {
+      showMsg("m-action-msg", "طلب رقم " + chk.order_no + " اتقفل واتسجل على السيرفر" +
+        (chk.status === "done" ? " بمبلغ " + chk.amount + " جنيه." : " كملغي."), "ok");
+      loadMyJob();
+    } else {
+      showMsg("m-action-msg", "النت قطع ومش متأكدين الإغلاق اتسجل ولا لا. اضغط تاني — مش هيتسجل رسم مرتين.");
+    }
+  }
   else if (res.error) showMsg("m-action-msg", errText(res));
-  else loadMyJob();
+  else {
+    showMsg("m-action-msg", "طلب رقم " + res.order_no + " اتسجل على السيرفر" +
+      (res.status === "done" ? " بمبلغ " + res.amount + " جنيه." : " كملغي."), "ok");
+    loadMyJob();
+  }
 }
 
 // طلبات واردة + بياناتي
@@ -469,12 +508,14 @@ $("a-btn").addEventListener("click", async () => {
   } catch (e) { busy($("a-btn"), false);
     showMsg("a-msg", e && (e.message === "offline" || e.message === "timeout") ? netMsg(e) : "الإيميل أو كلمة السر غلط."); }
 });
-let adminData = null, adminFilter = "all";
+let adminData = null, adminFilter = "all", adminUpdatedAt = "";
 async function loadAdmin() {
   try {
     const data = await rpc("cr_admin_overview", {}, adminToken);
     if (data.error) { showMsg("a-msg", errText(data)); return; }
     adminData = data;
+    try { adminUpdatedAt = new Date().toLocaleTimeString("ar-EG", {hour:"numeric", minute:"2-digit", second:"2-digit"}); }
+    catch (e) { adminUpdatedAt = ""; }
     $("admin-login").style.display = "none";
     renderAdmin();
   } catch (e) { showMsg("a-msg", netMsg(e)); }
@@ -492,6 +533,8 @@ function renderAdmin() {
   $("admin-panel").innerHTML =
     '<div class="stats">' + stats + "</div>" +
     '<div class="card"><h2>كل الطلبات</h2>' +
+    '<button class="btn small" id="adm-refresh">تحديث الطلبات</button>' +
+    (adminUpdatedAt ? '<span class="meta"> آخر تحديث: ' + esc(adminUpdatedAt) + "</span>" : "") +
     '<input id="adm-search" placeholder="ابحث باسم العميل أو رقمه">' +
     '<div class="filters">' + filters + '</div><div id="adm-jobs"></div></div>' +
     '<div class="card"><h2>الشكاوى</h2><div id="adm-complaints"></div></div>' +
@@ -499,6 +542,7 @@ function renderAdmin() {
     '<div class="card"><h2>الصنايعية</h2><div id="adm-craftsmen"></div></div>' +
     '<button class="btn gray" id="adm-out">تسجيل الخروج</button>';
   renderAdminJobs("");
+  $("adm-refresh").addEventListener("click", async e => { busy(e.target, true); await loadAdmin(); });
   $("adm-search").addEventListener("input", e => renderAdminJobs(e.target.value.trim()));
   document.querySelectorAll(".filters button").forEach(b => b.addEventListener("click", () => {
     adminFilter = b.dataset.f; renderAdmin();

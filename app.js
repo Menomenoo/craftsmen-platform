@@ -147,6 +147,18 @@ function httpPost(url, body, token) {
     });
 }
 function rpc(fn, args, token) { return httpPost(CFG.supabaseUrl + "/rest/v1/rpc/" + fn, args || {}, token); }
+// معرّف ثابت لمحاولة إرسال الطلب: إعادة الإرسال بعد قطع النت ترجع نفس رقم الطلب
+function newAttemptId() {
+    try {
+        if (window.crypto && crypto.randomUUID)
+            return crypto.randomUUID();
+    }
+    catch (e) { }
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+        var r = Math.random() * 16 | 0, v = c === "x" ? r : (r & 0x3 | 0x8);
+        return v.toString(16);
+    });
+}
 function netMsg(e) {
     if (e && e.message === "timeout")
         return "النت بطيء والطلب أخد وقت طويل. تأكد من الشبكة وحاول تاني.";
@@ -313,7 +325,7 @@ function search() {
 // ملف الصنايعي: عرض فقط، ونموذج الطلب بعد الضغط، والاتصال مخفي لحد إرسال الطلب
 function openProfile(id) {
     return __awaiter(this, void 0, void 0, function () {
-        var data, c, html, openBtn_1, sendBtn_1, e_2;
+        var data, c, html, openBtn_1, sendBtn_1, attemptId_1, e_2;
         var _this = this;
         return __generator(this, function (_a) {
             switch (_a.label) {
@@ -370,25 +382,47 @@ function openProfile(id) {
                             openBtn_1.style.display = "none";
                         });
                     sendBtn_1 = $("req-send");
+                    attemptId_1 = "";
+                    ["req-name", "req-phone", "req-desc"].forEach(function (fid) {
+                        var f = $(fid);
+                        if (f)
+                            f.addEventListener("input", function () { attemptId_1 = ""; });
+                    });
                     if (sendBtn_1)
                         sendBtn_1.addEventListener("click", function () { return __awaiter(_this, void 0, void 0, function () {
-                            var res, waText, e_3;
+                            var payload, res, e1_1, waText, e_3;
                             return __generator(this, function (_a) {
                                 switch (_a.label) {
                                     case 0:
                                         hideMsg("req-msg");
                                         busy(sendBtn_1, true);
+                                        if (!attemptId_1)
+                                            attemptId_1 = newAttemptId();
+                                        payload = {
+                                            p_craftsman_id: id,
+                                            p_client_name: $("req-name").value.trim(),
+                                            p_client_phone: normPhone($("req-phone").value),
+                                            p_description: $("req-desc").value.trim(),
+                                            p_attempt_id: attemptId_1
+                                        };
                                         _a.label = 1;
                                     case 1:
-                                        _a.trys.push([1, 3, , 4]);
-                                        return [4 /*yield*/, rpc("cr_create_job", {
-                                                p_craftsman_id: id,
-                                                p_client_name: $("req-name").value.trim(),
-                                                p_client_phone: normPhone($("req-phone").value),
-                                                p_description: $("req-desc").value.trim()
-                                            })];
+                                        _a.trys.push([1, 7, , 8]);
+                                        res = void 0;
+                                        _a.label = 2;
                                     case 2:
+                                        _a.trys.push([2, 4, , 6]);
+                                        return [4 /*yield*/, rpc("cr_create_job", payload)];
+                                    case 3:
                                         res = _a.sent();
+                                        return [3 /*break*/, 6];
+                                    case 4:
+                                        e1_1 = _a.sent();
+                                        return [4 /*yield*/, rpc("cr_create_job", payload)];
+                                    case 5:
+                                        res = _a.sent();
+                                        return [3 /*break*/, 6];
+                                    case 6:
                                         if (res.error) {
                                             showMsg("req-msg", errText(res));
                                             busy(sendBtn_1, false);
@@ -403,13 +437,13 @@ function openProfile(id) {
                                                 '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/2' + esc(res.craftsman_phone) + "?text=" + waText + '">أو ابعتله واتساب</a>' +
                                                 '<p class="meta" style="margin-top:10px">كلم الصنايعي واتفقوا على السعر قبل ما يتحرك. وبعد ما الشغل يخلص، ادخل «طلباتي» برقم الطلب وموبايلك وقولنا الشغلانة تمت ولا اتلغت، وقيّم الصنايعي.</p>';
                                         sendBtn_1.style.display = "none";
-                                        return [3 /*break*/, 4];
-                                    case 3:
+                                        return [3 /*break*/, 8];
+                                    case 7:
                                         e_3 = _a.sent();
-                                        showMsg("req-msg", netMsg(e_3));
+                                        showMsg("req-msg", "النت قطع ومش متأكدين الطلب اتحفظ ولا لا. اضغط «ابعت الطلب» تاني — لو كان اتحفظ هيرجعلك نفس رقم الطلب ومش هيتعمل طلب مكرر.");
                                         busy(sendBtn_1, false);
-                                        return [3 /*break*/, 4];
-                                    case 4: return [2 /*return*/];
+                                        return [3 /*break*/, 8];
+                                    case 8: return [2 /*return*/];
                                 }
                             });
                         }); });
@@ -630,7 +664,7 @@ function loadMyJob() {
 }
 function closeJob(outcome) {
     return __awaiter(this, void 0, void 0, function () {
-        var phone, amount, res;
+        var phone, amount, payload, res, chk;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
@@ -642,19 +676,44 @@ function closeJob(outcome) {
                     }
                     busy($("m-done"), true);
                     busy($("m-cancel"), true);
-                    return [4 /*yield*/, rpc("cr_close_job", { p_order_no: currentJob.order_no, p_phone: phone,
-                            p_outcome: outcome, p_amount: amount }).catch(function (e) { return ({ error: "net", net: e }); })];
+                    payload = { p_order_no: currentJob.order_no, p_phone: phone,
+                        p_outcome: outcome, p_amount: amount };
+                    return [4 /*yield*/, rpc("cr_close_job", payload).catch(function (e) { return ({ error: "net", net: e }); })];
                 case 1:
                     res = _a.sent();
+                    if (!(res.error === "net")) return [3 /*break*/, 3];
+                    return [4 /*yield*/, rpc("cr_close_job", payload).catch(function (e) { return ({ error: "net", net: e }); })];
+                case 2:
+                    // إعادة نفس الإغلاق آمنة: السيرفر يرجع المسجل من غير رسم تاني
+                    res = _a.sent();
+                    _a.label = 3;
+                case 3:
                     busy($("m-done"), false);
                     busy($("m-cancel"), false);
-                    if (res.error === "net")
-                        showMsg("m-action-msg", netMsg(res.net));
-                    else if (res.error)
-                        showMsg("m-action-msg", errText(res));
-                    else
+                    if (!(res.error === "net")) return [3 /*break*/, 5];
+                    return [4 /*yield*/, rpc("cr_my_job", { p_order_no: currentJob.order_no, p_phone: phone })
+                            .catch(function () { return null; })];
+                case 4:
+                    chk = _a.sent();
+                    if (chk && !chk.error && chk.status !== "new") {
+                        showMsg("m-action-msg", "طلب رقم " + chk.order_no + " اتقفل واتسجل على السيرفر" +
+                            (chk.status === "done" ? " بمبلغ " + chk.amount + " جنيه." : " كملغي."), "ok");
                         loadMyJob();
-                    return [2 /*return*/];
+                    }
+                    else {
+                        showMsg("m-action-msg", "النت قطع ومش متأكدين الإغلاق اتسجل ولا لا. اضغط تاني — مش هيتسجل رسم مرتين.");
+                    }
+                    return [3 /*break*/, 6];
+                case 5:
+                    if (res.error)
+                        showMsg("m-action-msg", errText(res));
+                    else {
+                        showMsg("m-action-msg", "طلب رقم " + res.order_no + " اتسجل على السيرفر" +
+                            (res.status === "done" ? " بمبلغ " + res.amount + " جنيه." : " كملغي."), "ok");
+                        loadMyJob();
+                    }
+                    _a.label = 6;
+                case 6: return [2 /*return*/];
             }
         });
     });
@@ -849,7 +908,7 @@ $("a-btn").addEventListener("click", function () { return __awaiter(void 0, void
         }
     });
 }); });
-var adminData = null, adminFilter = "all";
+var adminData = null, adminFilter = "all", adminUpdatedAt = "";
 function loadAdmin() {
     return __awaiter(this, void 0, void 0, function () {
         var data, e_8;
@@ -865,6 +924,12 @@ function loadAdmin() {
                         return [2 /*return*/];
                     }
                     adminData = data;
+                    try {
+                        adminUpdatedAt = new Date().toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit", second: "2-digit" });
+                    }
+                    catch (e) {
+                        adminUpdatedAt = "";
+                    }
                     $("admin-login").style.display = "none";
                     renderAdmin();
                     return [3 /*break*/, 3];
@@ -891,6 +956,8 @@ function renderAdmin() {
     $("admin-panel").innerHTML =
         '<div class="stats">' + stats + "</div>" +
             '<div class="card"><h2>كل الطلبات</h2>' +
+            '<button class="btn small" id="adm-refresh">تحديث الطلبات</button>' +
+            (adminUpdatedAt ? '<span class="meta"> آخر تحديث: ' + esc(adminUpdatedAt) + "</span>" : "") +
             '<input id="adm-search" placeholder="ابحث باسم العميل أو رقمه">' +
             '<div class="filters">' + filters + '</div><div id="adm-jobs"></div></div>' +
             '<div class="card"><h2>الشكاوى</h2><div id="adm-complaints"></div></div>' +
@@ -898,6 +965,16 @@ function renderAdmin() {
             '<div class="card"><h2>الصنايعية</h2><div id="adm-craftsmen"></div></div>' +
             '<button class="btn gray" id="adm-out">تسجيل الخروج</button>';
     renderAdminJobs("");
+    $("adm-refresh").addEventListener("click", function (e) { return __awaiter(_this, void 0, void 0, function () { return __generator(this, function (_a) {
+        switch (_a.label) {
+            case 0:
+                busy(e.target, true);
+                return [4 /*yield*/, loadAdmin()];
+            case 1:
+                _a.sent();
+                return [2 /*return*/];
+        }
+    }); }); });
     $("adm-search").addEventListener("input", function (e) { return renderAdminJobs(e.target.value.trim()); });
     document.querySelectorAll(".filters button").forEach(function (b) { return b.addEventListener("click", function () {
         adminFilter = b.dataset.f;
