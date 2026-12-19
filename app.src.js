@@ -36,23 +36,41 @@ function pendingAttempt() { return storageGet("cr_pending_attempt"); }
 function setPendingAttempt(id) { storageSet("cr_pending_attempt", id || ""); }
 // بعد نجاح التحقق: الطلب مسجّل بالفعل — نقفل الإرسال للمحاولة دي لحد ما العميل
 // يختار صراحة «ابدأ طلب جديد»، عشان نفس البيانات ما تعملش طلب مكرر
-let verifiedOrder = null;
-function applyVerifiedLock() {
+// التأكيد مربوط بالطلب والصنايعي بتاعه بس: فتح ملف صنايعي تاني يفتح نموذج عادي
+let verified = null; // { order_no, craftsman_id }
+let currentProfileId = "";
+function verifiedForCurrent() {
+  return !!(verified && verified.craftsman_id !== "" && verified.craftsman_id !== null &&
+    verified.craftsman_id !== undefined && String(verified.craftsman_id) === String(currentProfileId));
+}
+function applyVerifiedLock(keepBox) {
   const sendBtn = document.getElementById("req-send");
-  if (!sendBtn || !verifiedOrder) return;
+  const box = document.getElementById("pending-check");
+  // صندوق تأكيد الطلب القديم يظهر بس مع صنايعي الطلب نفسه (أو قبل فتح أي ملف)
+  if (box && verified && !keepBox) box.style.display = (!currentProfileId || verifiedForCurrent()) ? "block" : "none";
+  if (!sendBtn) return;
+  if (!verifiedForCurrent()) {
+    // صنايعي تاني: نموذج عادي من غير رسالة أو رقم أو قفل من الطلب القديم
+    sendBtn.disabled = false;
+    const done0 = document.getElementById("req-done");
+    if (done0 && done0.innerHTML.indexOf("مسجّل بالفعل") >= 0) done0.innerHTML = "";
+    return;
+  }
   sendBtn.disabled = true;
   hideMsg("req-msg");
   const done = document.getElementById("req-done");
   if (done) done.innerHTML =
-    '<div class="msg ok">طلبك مسجّل بالفعل برقم <b>' + verifiedOrder + "</b>، مش محتاج تبعته تاني.</div>" +
+    '<div class="msg ok">طلبك مسجّل بالفعل برقم <b>' + verified.order_no + "</b>، مش محتاج تبعته تاني.</div>" +
     '<button class="btn" id="req-new">ابدأ طلب جديد</button>';
   const nb = document.getElementById("req-new");
   if (nb) nb.addEventListener("click", startNewRequest);
 }
 function startNewRequest() {
-  verifiedOrder = null;
+  const wasForCurrent = verifiedForCurrent();
+  verified = null;
   const box = document.getElementById("pending-check");
   if (box) box.style.display = "none";
+  if (!wasForCurrent) return; // ما نلمسش نموذج صنايعي تاني
   const sendBtn = document.getElementById("req-send");
   if (sendBtn) { sendBtn.disabled = false; sendBtn.style.display = ""; }
   const done = document.getElementById("req-done");
@@ -220,6 +238,7 @@ async function search() {
 
 // ملف الصنايعي: عرض فقط، ونموذج الطلب بعد الضغط، والاتصال مخفي لحد إرسال الطلب
 async function openProfile(id) {
+  currentProfileId = id;
   $("profile").innerHTML = '<div class="card empty">جاري التحميل…</div>';
   try {
     const data = await rpc("cr_profile", { p_id: id });
@@ -263,7 +282,7 @@ async function openProfile(id) {
     let attemptId = "";
     applyVerifiedLock();
     if (sendBtn) sendBtn.addEventListener("click", async () => {
-      if (verifiedOrder) { applyVerifiedLock(); return; }
+      if (verifiedForCurrent()) { applyVerifiedLock(); return; }
       hideMsg("req-msg");
       if (!attemptId && pendingAttempt()) {
         renderPendingCheck();
@@ -346,7 +365,8 @@ function renderPendingCheck() {
       if (res.error) { showMsg("pending-check-msg", errText(res)); return; }
       setPendingAttempt("");
       CR_UPD.uncertain = false;
-      verifiedOrder = res.order_no;
+      verified = { order_no: res.order_no,
+        craftsman_id: (res.craftsman_id !== undefined && res.craftsman_id !== null) ? res.craftsman_id : currentProfileId };
       hideMsg("pending-check-msg");
       const h = box.querySelector("h2"); if (h) h.textContent = "طلبك مسجّل بالفعل";
       const p = box.querySelector("p"); if (p) p.style.display = "none";
@@ -357,7 +377,7 @@ function renderPendingCheck() {
         '<button class="btn" id="pending-new-btn">ابدأ طلب جديد</button>';
       $("pending-new-btn").addEventListener("click", startNewRequest);
       btn.style.display = "none";
-      applyVerifiedLock(); // يقفل زر إرسال الشغلانة المكتوبة ويشيل رسالة إعادة الإرسال
+      applyVerifiedLock(true); // يقفل زر إرسال شغلانة نفس الصنايعي بس، ويشيل رسالة إعادة الإرسال
     } catch (e) {
       busy(btn, false);
       CR_UPD.uncertain = true;
