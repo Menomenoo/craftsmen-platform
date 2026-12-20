@@ -211,14 +211,17 @@ $("r-city").addEventListener("change", () => fillDistricts("r-city", "r-district
 
 // البحث
 $("s-btn").addEventListener("click", search);
+if ($("s-name")) $("s-name").addEventListener("keydown", e => { if (e.key === "Enter") search(); });
 async function search() {
   if ($("s-btn").disabled) return; busy($("s-btn"), true);
   hideMsg("s-msg"); $("profile").innerHTML = "";
   $("s-results").innerHTML = '<div class="card empty">جاري البحث…</div>';
   try {
-    const list = await rpc("cr_search", {
+    let list = await rpc("cr_search", {
       p_city: $("s-city").value, p_district: $("s-district").value, p_trade: $("s-trade").value
     });
+    const q = ($("s-name") ? $("s-name").value.trim() : "");
+    if (q) list = list.filter(c => (c.name || "").indexOf(q) !== -1);
     busy($("s-btn"), false);
     if (!list.length) {
       $("s-results").innerHTML = '<div class="card empty">لسه مفيش صنايعية مسجلين في الاختيار ده.<br>جرّب مدينة أو مهنة تانية، أو ارجع قريب — التسجيل مفتوح وبيزيد كل يوم.</div>';
@@ -226,13 +229,15 @@ async function search() {
     }
     $("s-results").innerHTML = list.map(c =>
       '<div class="card craftsman" data-id="' + c.id + '">' +
-      "<h3>" + esc(c.name) + ' <span class="badge">' + esc(c.trade) + "</span></h3>" +
+      '<div class="avatar">' + esc((c.name || "ص").trim().charAt(0)) + "</div>" +
+      '<div class="cbody"><h3>' + esc(c.name) + "</h3>" +
+      '<div class="trade">' + esc(c.trade) + "</div>" +
       '<div class="meta">' + esc(c.city) + " — " + esc(c.district) +
       (c.years ? " · خبرة " + c.years + " سنة" : "") + "</div>" +
       '<div class="meta">' + starsHtml(c.rating) + " " + (Number(c.rating) || 0) +
       " (" + c.reviews_count + " تقييم) · " + c.done_count + " شغلانة تمت</div>" +
       (c.price_from ? '<div class="meta">الأجر يبدأ من <span class="price">' + c.price_from + " جنيه</span></div>" : "") +
-      "</div>").join("");
+      "</div></div>").join("");
     document.querySelectorAll(".craftsman").forEach(el =>
       el.addEventListener("click", () => openProfile(el.dataset.id)));
   } catch (e) {

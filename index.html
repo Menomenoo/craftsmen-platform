@@ -8,7 +8,7 @@
 <title>منصة الصنايعية — صنايعي موثوق في منطقتك</title>
 <meta name="description" content="ابحث عن صنايعي في مدينتك ومنطقتك حسب مهنته وتقييمات عملاء حقيقيين، وكلمه واتفق معاه قبل ما يتحرك.">
 <style>.tab{display:none}.tab.active{display:block}</style>
-<link rel="stylesheet" href="style.css?v=202612191920">
+<link rel="stylesheet" href="style.css?v=202612202031">
 </head>
 <body>
 <header>
@@ -22,14 +22,18 @@
 
 <!-- البحث -->
 <section id="tab-search" class="tab active">
-  <div class="card">
-    <h2>ابحث عن صنايعي</h2>
+  <div class="search-panel">
+    <h2>صنايعي في منطقتك، بتقييمات حقيقية</h2>
+    <p>حدّد مدينتك ومنطقتك ونوع الصنايعي اللي محتاجه، وهتلاقي صنايعية بتقييمات من عملاء طلبوهم واشتغلوا معاهم فعلاً، عشان تختار وانت مطمّن.</p>
     <div class="row">
       <div><label>المدينة</label><select id="s-city"><option value="">كل المدن</option><option value="القاهرة">القاهرة</option><option value="الجيزة">الجيزة</option><option value="الإسكندرية">الإسكندرية</option><option value="الدقهلية">الدقهلية</option><option value="البحر الأحمر">البحر الأحمر</option><option value="البحيرة">البحيرة</option><option value="الفيوم">الفيوم</option><option value="الغربية">الغربية</option><option value="الإسماعيلية">الإسماعيلية</option><option value="المنوفية">المنوفية</option><option value="المنيا">المنيا</option><option value="القليوبية">القليوبية</option><option value="الوادي الجديد">الوادي الجديد</option><option value="السويس">السويس</option><option value="أسوان">أسوان</option><option value="أسيوط">أسيوط</option><option value="بني سويف">بني سويف</option><option value="بورسعيد">بورسعيد</option><option value="دمياط">دمياط</option><option value="الشرقية">الشرقية</option><option value="جنوب سيناء">جنوب سيناء</option><option value="كفر الشيخ">كفر الشيخ</option><option value="مطروح">مطروح</option><option value="الأقصر">الأقصر</option><option value="قنا">قنا</option><option value="شمال سيناء">شمال سيناء</option><option value="سوهاج">سوهاج</option></select></div>
       <div><label>المنطقة</label><select id="s-district"><option value="">كل المناطق</option></select></div>
     </div>
-    <label>المهنة</label><select id="s-trade"><option value="">كل المهن</option><option value="سباكة">سباكة</option><option value="كهرباء">كهرباء</option><option value="نجارة">نجارة</option><option value="نقاشة ودهانات">نقاشة ودهانات</option><option value="تكييف وتبريد">تكييف وتبريد</option><option value="أجهزة منزلية">أجهزة منزلية</option><option value="حدادة ولحام">حدادة ولحام</option><option value="ألوميتال">ألوميتال</option><option value="سيراميك وبلاط">سيراميك وبلاط</option><option value="محارة">محارة</option><option value="جبس بورد">جبس بورد</option><option value="زجاج ومرايات">زجاج ومرايات</option><option value="رخام وجرانيت">رخام وجرانيت</option><option value="ستائر وتنجيد">ستائر وتنجيد</option><option value="نقل عفش">نقل عفش</option><option value="تنظيف منازل">تنظيف منازل</option></select>
-    <button class="btn" id="s-btn">ابحث</button>
+    <div class="row">
+      <div><label>المهنة</label><select id="s-trade"><option value="">كل المهن</option><option value="سباكة">سباكة</option><option value="كهرباء">كهرباء</option><option value="نجارة">نجارة</option><option value="نقاشة ودهانات">نقاشة ودهانات</option><option value="تكييف وتبريد">تكييف وتبريد</option><option value="أجهزة منزلية">أجهزة منزلية</option><option value="حدادة ولحام">حدادة ولحام</option><option value="ألوميتال">ألوميتال</option><option value="سيراميك وبلاط">سيراميك وبلاط</option><option value="محارة">محارة</option><option value="جبس بورد">جبس بورد</option><option value="زجاج ومرايات">زجاج ومرايات</option><option value="رخام وجرانيت">رخام وجرانيت</option><option value="ستائر وتنجيد">ستائر وتنجيد</option><option value="نقل عفش">نقل عفش</option><option value="تنظيف منازل">تنظيف منازل</option></select></div>
+      <div><label>بحث بالاسم</label><input id="s-name" placeholder="اسم الصنايعي"></div>
+    </div>
+    <button class="btn search-btn" id="s-btn"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>دوّر على صنايعي</button>
     <div class="msg" id="s-msg"></div>
   </div>
   <div id="profile"></div>
@@ -135,9 +139,9 @@ function goTab(name){
   for(var i=0;i<btns.length;i++)(function(b){b.addEventListener("click",function(){goTab(b.getAttribute("data-tab"));});})(btns[i]);})();
 setTimeout(function(){if(!window.CR_APP_READY){var w=document.getElementById("load-warning");if(w)w.style.display="block";}},9000);
 </script>
-<script>window.CR_VERSION="202612191920";</script>
-<script src="config.js?v=202612191920"></script>
-<script src="data.js?v=202612191920"></script>
-<script src="app.js?v=202612191920"></script>
+<script>window.CR_VERSION="202612202031";</script>
+<script src="config.js?v=202612202031"></script>
+<script src="data.js?v=202612202031"></script>
+<script src="app.js?v=202612202031"></script>
 </body>
 </html>

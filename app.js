@@ -359,9 +359,12 @@ $("s-city").addEventListener("change", function () { return fillDistricts("s-cit
 $("r-city").addEventListener("change", function () { return fillDistricts("r-city", "r-district", "اختر المنطقة"); });
 // البحث
 $("s-btn").addEventListener("click", search);
+if ($("s-name"))
+    $("s-name").addEventListener("keydown", function (e) { if (e.key === "Enter")
+        search(); });
 function search() {
     return __awaiter(this, void 0, void 0, function () {
-        var list, e_1;
+        var list, q_1, e_1;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
@@ -379,6 +382,9 @@ function search() {
                         })];
                 case 2:
                     list = _a.sent();
+                    q_1 = ($("s-name") ? $("s-name").value.trim() : "");
+                    if (q_1)
+                        list = list.filter(function (c) { return (c.name || "").indexOf(q_1) !== -1; });
                     busy($("s-btn"), false);
                     if (!list.length) {
                         $("s-results").innerHTML = '<div class="card empty">لسه مفيش صنايعية مسجلين في الاختيار ده.<br>جرّب مدينة أو مهنة تانية، أو ارجع قريب — التسجيل مفتوح وبيزيد كل يوم.</div>';
@@ -386,13 +392,15 @@ function search() {
                     }
                     $("s-results").innerHTML = list.map(function (c) {
                         return '<div class="card craftsman" data-id="' + c.id + '">' +
-                            "<h3>" + esc(c.name) + ' <span class="badge">' + esc(c.trade) + "</span></h3>" +
+                            '<div class="avatar">' + esc((c.name || "ص").trim().charAt(0)) + "</div>" +
+                            '<div class="cbody"><h3>' + esc(c.name) + "</h3>" +
+                            '<div class="trade">' + esc(c.trade) + "</div>" +
                             '<div class="meta">' + esc(c.city) + " — " + esc(c.district) +
                             (c.years ? " · خبرة " + c.years + " سنة" : "") + "</div>" +
                             '<div class="meta">' + starsHtml(c.rating) + " " + (Number(c.rating) || 0) +
                             " (" + c.reviews_count + " تقييم) · " + c.done_count + " شغلانة تمت</div>" +
                             (c.price_from ? '<div class="meta">الأجر يبدأ من <span class="price">' + c.price_from + " جنيه</span></div>" : "") +
-                            "</div>";
+                            "</div></div>";
                     }).join("");
                     document.querySelectorAll(".craftsman").forEach(function (el) {
                         return el.addEventListener("click", function () { return openProfile(el.dataset.id); });
