@@ -2,7 +2,8 @@
 const { chromium } = require('/home/hatch/workspace/tools/js-tools/node_modules/playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
-const V1 = '202612182116', V2 = '202612182200', V3 = '202612182300';
+const V1 = (fs.readFileSync(path.join(root,'index.html'),'utf8').match(/CR_VERSION="([^"]+)"/)||[])[1];
+const V2 = '299901010000', V3 = '299901020000';
 let servedVersion = V1, versionJson = V1; // ما يخدمه السيرفر فعلاً / ما يقوله version.json
 const types = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json' };
 const server = http.createServer((req,res)=>{
@@ -45,7 +46,7 @@ function rpc(fn, a) {
   // ===== السيناريو الرئيسي: كتابة مبلغ + نشر + قطع الرد بعد الحفظ =====
   const ctx = await browser.newContext({ viewport:{width:390,height:844} });
   const page = await ctx.newPage();
-  let navs = 0; page.on('framenavigated', f=>{ if(f===page.mainFrame()) navs++; });
+  let navs = 0; page.on('request', r=>{ try{ if(new URL(r.url()).pathname==='/') navs++; }catch(e){} }); // طلبات صفحة فعلية بس، replaceState مش إعادة تحميل
   await page.route('**/rest/v1/rpc/**', async route=>{
     const fn = route.request().url().split('/rpc/')[1];
     const args = JSON.parse(route.request().postData()||'{}');
@@ -90,7 +91,7 @@ function rpc(fn, a) {
   // ===== تحديث خامل + حارس الحلقة =====
   const ctx2 = await browser.newContext({ viewport:{width:390,height:844} });
   const p2 = await ctx2.newPage();
-  let navs2 = 0; p2.on('framenavigated', f=>{ if(f===p2.mainFrame()) navs2++; });
+  let navs2 = 0; p2.on('request', r=>{ try{ if(new URL(r.url()).pathname==='/') navs2++; }catch(e){} });
   await p2.route('**/rest/v1/rpc/**', route=>route.fulfill({contentType:'application/json', body:'[]'}));
   servedVersion = V2; versionJson = V2;
   await p2.goto('http://localhost:'+port+'/'); await p2.waitForTimeout(600);
@@ -102,7 +103,30 @@ function rpc(fn, a) {
   await p2.evaluate(()=>window.CR_CHECK_UPDATE());
   await p2.waitForTimeout(2500);
   check('loop guard: no second reload', navs2===n0+1);
+  check('stuck banner shown while truly stuck', await p2.isVisible('#update-banner'));
+  // الكاش اتفك والسيرفر بقى يخدم V3: الزر اليدوي يوصل والشريط يختفي والعلامة تتمسح
+  servedVersion = V3;
+  await p2.click('#update-reload-btn'); await p2.waitForTimeout(1500);
+  check('manual reload reaches V3', await p2.evaluate(()=>window.CR_VERSION)===V3);
+  check('banner gone after successful update', !(await p2.isVisible('#update-banner').catch(()=>false)));
+  check('url marker cleaned after update', !/[?&]v=/.test(p2.url()));
   await ctx2.close();
+
+  // ===== علامة أقدم من المحملة (حالة مينا): لا شريط أبداً =====
+  const ctx3 = await browser.newContext({ viewport:{width:390,height:844} });
+  const p3 = await ctx3.newPage();
+  await p3.route('**/rest/v1/rpc/**', route=>route.fulfill({contentType:'application/json', body:'[]'}));
+  servedVersion = V3; versionJson = V3;
+  await p3.goto('http://localhost:'+port+'/?v='+V2+'&t=123'); await p3.waitForTimeout(1200);
+  check('stale older marker: no banner', !(await p3.isVisible('#update-banner').catch(()=>false)));
+  check('stale older marker: cleaned from url', !/[?&](v|t)=/.test(p3.url()));
+  await p3.evaluate(()=>window.CR_CHECK_UPDATE()); await p3.waitForTimeout(800);
+  check('stale older marker: still no banner after check', !(await p3.isVisible('#update-banner').catch(()=>false)));
+  // علامة أحدث لكن version.json بيقول المحملة هي الأحدث: الشريط يختفي بعد الفحص
+  await p3.goto('http://localhost:'+port+'/?v=299901030000'); await p3.waitForTimeout(1500);
+  check('obsolete newer marker: banner dismissed by check', !(await p3.isVisible('#update-banner').catch(()=>false)));
+  check('obsolete newer marker: cleaned from url', !/[?&]v=/.test(p3.url()));
+  await ctx3.close();
   await browser.close(); server.close();
   console.log(process.exitCode ? 'RESULT: FAIL' : 'RESULT: ALL PASS');
 })();

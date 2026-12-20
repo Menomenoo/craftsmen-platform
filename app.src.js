@@ -805,15 +805,31 @@ search();
   if (!current) return;
   function attempted() { try { return sessionStorage.getItem("cr_update_attempted") || ""; } catch (e) { return ""; } }
   function setAttempted(v) { try { if (v) sessionStorage.setItem("cr_update_attempted", v); else sessionStorage.removeItem("cr_update_attempted"); } catch (e) {} }
-  if (attempted() === current) setAttempted(""); // وصلنا للنسخة الجديدة فعلاً
+  // أرقام النسخ تاريخ+وقت YYYYMMDDHHMM وأحياناً ثواني زيادة؛ قارنها كتاريخ مش كنص،
+  // عشان علامة أقدم من المحملة (وصلنا وتجاوزناها) ما تتحسبش «عالقة».
+  function cmpVer(a, b) {
+    function norm(v) { const d = String(v || "").replace(/\D/g, ""); return d.length > 12 ? d.slice(0, 12) + d.slice(12, 14) : (d + "00").slice(0, 14); }
+    const x = norm(a), y = norm(b);
+    return x < y ? -1 : x > y ? 1 : 0;
+  }
+  if (attempted() && cmpVer(attempted(), current) <= 0) setAttempted(""); // وصلنا للنسخة دي أو أحدث
   // علامة المحاولة في الرابط نفسه: تشتغل حتى لو المتصفح مانع التخزين خالص.
-  // لو الرابط فيه v=نسخة والمحملة أقدم منها، يبقى جرّبنا والمتصفح رجّع القديمة.
+  // عالقة بس لو العلامة أحدث من المحملة؛ لو أقدم/مساوية يبقى التحديث وصل،
+  // نشيل العلامة من الرابط من غير إعادة تحميل وما نعرضش أي شريط.
   function urlAttempt() {
     const m = /[?&]v=([^&#]+)/.exec(location.search || "");
     return m ? decodeURIComponent(m[1]) : "";
   }
+  function cleanUrlMarker() {
+    try {
+      const q = (location.search || "").replace(/^\?/, "").split("&")
+        .filter(p => p && p.split("=")[0] !== "v" && p.split("=")[0] !== "t").join("&");
+      history.replaceState(null, "", location.pathname + (q ? "?" + q : "") + (location.hash || ""));
+    } catch (e) {}
+  }
   let stuckVersion = "";
-  if (urlAttempt() && urlAttempt() !== current) stuckVersion = urlAttempt();
+  if (urlAttempt() && cmpVer(urlAttempt(), current) > 0) stuckVersion = urlAttempt();
+  else if (urlAttempt()) cleanUrlMarker();
   // تتبع الكتابة في خانات النص (طلب/مبلغ/بيانات) — الاختيارات لا تمنع التحديث
   document.addEventListener("input", e => {
     const t = e.target;
@@ -856,7 +872,9 @@ search();
     return false;
   }
   function tryApply() {
-    if (!CR_UPD.pending || CR_UPD.pending === current) { if (!stuckVersion) banner(false); return; }
+    if (!CR_UPD.pending || cmpVer(CR_UPD.pending, current) <= 0) {
+      CR_UPD.pending = ""; stuckVersion = ""; banner(false); return;
+    }
     if (attempted() === CR_UPD.pending || stuckVersion === CR_UPD.pending) {
       // حارس الحلقة: جرّبنا النسخة دي مرة والمتصفح رجّع القديمة — نقف ونعرض زر يدوي
       stuckVersion = CR_UPD.pending; banner(true, true); return;
@@ -875,7 +893,14 @@ search();
     xhr.onload = () => {
       try {
         const v = String(JSON.parse(xhr.responseText).version || "");
-        if (v && v !== current) { CR_UPD.pending = v; tryApply(); }
+        if (!v) return;
+        if (cmpVer(v, current) > 0) { CR_UPD.pending = v; tryApply(); }
+        else {
+          // النسخة المحملة هي الأحدث (أو version.json لسه كاش قديم):
+          // مفيش تحديث مستني، فالشريط يختفي والعلامة تتمسح مهما كانت حالته قبل كدة.
+          CR_UPD.pending = ""; stuckVersion = ""; banner(false);
+          if (urlAttempt()) cleanUrlMarker();
+        }
       } catch (e) {}
     };
     xhr.send();
@@ -883,7 +908,7 @@ search();
   window.CR_CHECK_UPDATE = check;
   setInterval(check, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
-  setTimeout(check, 5000);
+  setTimeout(check, stuckVersion ? 300 : 5000); // لو الشريط ظاهر، أكّد بسرعة عشان ما يفضلش ثابت على الفاضي
 })();
 window.CR_APP_READY = true;
 var wd = document.getElementById("load-warning"); if (wd) wd.style.display = "none";

@@ -110,7 +110,7 @@ function rpc(fn, a) {
   await page.click('#s-btn'); await page.waitForTimeout(400);
   check('search finds craftsman, no phone leaked', (await page.textContent('#s-results')).includes('أحمد السباك') &&
     !(await page.textContent('body')).includes('01012345678'));
-  await page.click('.craftsman'); await page.waitForTimeout(400);
+  await page.click('.card-profile'); await page.waitForTimeout(400);
   check('profile view-only, form hidden, no contact', await page.isHidden('#req-form') &&
     !(await page.textContent('#profile')).includes('01012345678'));
   await page.click('#req-open');
