@@ -364,7 +364,7 @@ if ($("s-name"))
         search(); });
 function search() {
     return __awaiter(this, void 0, void 0, function () {
-        var list, q_1, e_1;
+        var list, q_1, pin_1, check_1, flame_1, e_1;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
@@ -390,20 +390,30 @@ function search() {
                         $("s-results").innerHTML = '<div class="card empty">لسه مفيش صنايعية مسجلين في الاختيار ده.<br>جرّب مدينة أو مهنة تانية، أو ارجع قريب — التسجيل مفتوح وبيزيد كل يوم.</div>';
                         return [2 /*return*/];
                     }
+                    pin_1 = '<svg class="ic" viewBox="0 0 24 24"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+                    check_1 = '<svg class="ic green-ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>';
+                    flame_1 = '<span class="flame"><svg viewBox="0 0 24 24"><path d="M12 3c1 3-2 4.5-2 7a2.5 2.5 0 0 0 5 0c0-1-.5-2-1-3 2 1.5 3.5 4 3.5 6.5A5.5 5.5 0 0 1 12 19a5.5 5.5 0 0 1-5.5-5.5C6.5 8 10 6 12 3Z"/></svg></span>';
                     $("s-results").innerHTML = list.map(function (c) {
                         return '<div class="card craftsman" data-id="' + c.id + '">' +
-                            '<div class="avatar">' + esc((c.name || "ص").trim().charAt(0)) + "</div>" +
+                            '<div class="avatar-wrap"><div class="avatar">' + esc((c.name || "ص").trim().charAt(0)) + "</div>" + flame_1 + "</div>" +
                             '<div class="cbody"><h3>' + esc(c.name) + "</h3>" +
                             '<div class="trade">' + esc(c.trade) + "</div>" +
-                            '<div class="meta">' + esc(c.city) + " — " + esc(c.district) +
-                            (c.years ? " · خبرة " + c.years + " سنة" : "") + "</div>" +
+                            '<div class="meta loc">' + pin_1 + esc(c.city) + " — " + esc(c.district) + "</div>" +
                             '<div class="meta">' + starsHtml(c.rating) + " " + (Number(c.rating) || 0) +
-                            " (" + c.reviews_count + " تقييم) · " + c.done_count + " شغلانة تمت</div>" +
+                            " (" + c.reviews_count + " تقييم)</div>" +
+                            '<div class="meta done-line">' + check_1 + c.done_count + " شغلانة تمت" +
+                            (c.years ? " · خبرة " + c.years + " سنة" : "") + "</div>" +
+                            (c.bio ? '<p class="bio">' + esc(c.bio) + "</p>" : "") +
                             (c.price_from ? '<div class="meta">الأجر يبدأ من <span class="price">' + c.price_from + " جنيه</span></div>" : "") +
+                            '<div class="card-btns"><button class="btn card-order" data-id="' + c.id + '">اطلب دلوقتي</button>' +
+                            '<button class="btn secondary card-profile" data-id="' + c.id + '">الملف والتقييمات</button></div>' +
                             "</div></div>";
                     }).join("");
-                    document.querySelectorAll(".craftsman").forEach(function (el) {
-                        return el.addEventListener("click", function () { return openProfile(el.dataset.id); });
+                    document.querySelectorAll(".card-order").forEach(function (el) {
+                        return el.addEventListener("click", function (ev) { ev.stopPropagation(); openProfile(el.dataset.id, true); });
+                    });
+                    document.querySelectorAll(".card-profile").forEach(function (el) {
+                        return el.addEventListener("click", function (ev) { ev.stopPropagation(); openProfile(el.dataset.id, false); });
                     });
                     return [3 /*break*/, 4];
                 case 3:
@@ -418,7 +428,7 @@ function search() {
     });
 }
 // ملف الصنايعي: عرض فقط، ونموذج الطلب بعد الضغط، والاتصال مخفي لحد إرسال الطلب
-function openProfile(id) {
+function openProfile(id, openRequest) {
     return __awaiter(this, void 0, void 0, function () {
         var data, c, html, openBtn_1, sendBtn_1, attemptId_1, e_2;
         var _this = this;
@@ -478,6 +488,8 @@ function openProfile(id) {
                             $("req-form").style.display = "block";
                             openBtn_1.style.display = "none";
                         });
+                    if (openRequest && openBtn_1)
+                        openBtn_1.click();
                     sendBtn_1 = $("req-send");
                     attemptId_1 = "";
                     applyVerifiedLock();
