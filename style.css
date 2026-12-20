@@ -80,7 +80,9 @@ th{color:var(--orange);font-weight:900}
 .search-panel input::placeholder{color:#78716c}
 .search-btn{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;padding:12px;border-radius:12px;background:#ea580c;box-shadow:none;margin-top:12px}
 .search-btn svg{width:19px;height:19px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round}
-.craftsman{display:flex;gap:14px;align-items:flex-start;border-radius:22px;padding:18px}
+.craftsman{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-start;border-radius:22px;padding:18px}
+.stats-row{flex:1 1 100%;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.card-extra{flex:1 1 100%}
 .avatar{flex:0 0 56px;width:56px;height:56px;border-radius:16px;background:linear-gradient(145deg,#f97316,#c2410c);color:#fff;font-size:24px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(234,88,12,.35)}
 .craftsman .cbody{flex:1;min-width:0}
 .craftsman h3{font-size:20px}
@@ -92,5 +94,5 @@ th{color:var(--orange);font-weight:900}
 .craftsman .ic{width:15px;height:15px;stroke:#a8a29e;fill:none;stroke-width:2;vertical-align:-2px;margin-left:4px}
 .craftsman .green-ic{stroke:#16a34a}
 .craftsman .bio{color:#57534e;font-size:14.5px;line-height:1.85;margin-top:7px;font-weight:600}
-.card-btns{display:flex;gap:8px;margin-top:12px}
-.card-btns .btn{margin-top:0;padding:11px 8px;font-size:15px;border-radius:12px}
+.card-btns{flex:1 1 100%;width:100%;display:flex;gap:10px;margin-top:12px}
+.card-btns .btn{flex:1;margin-top:0;padding:13px 8px;font-size:16px;border-radius:14px}
