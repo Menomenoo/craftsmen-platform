@@ -244,13 +244,13 @@ async function search() {
       (c.bio ? '<p class="bio card-extra">' + esc(c.bio) + "</p>" : "") +
       (c.price_from ? '<div class="meta card-extra">الأجر يبدأ من <span class="price">' + c.price_from + " جنيه</span></div>" : "") +
       // الزرين تحت الكارت بعرضه كله زي نسخة Muse، مش محصورين جنب الصورة
-      '<div class="card-btns"><button class="btn card-order" data-id="' + c.id + '">اطلب دلوقتي</button>' +
-      '<button class="btn secondary card-profile" data-id="' + c.id + '">عرض الملف</button></div>' +
+      // زر واحد بس بعرض الكارت؛ البيانات ظاهرة أصلاً، والضغط على الكارت يفتح الملف والتقييمات
+      '<div class="card-btns"><button class="btn card-order" data-id="' + c.id + '">اطلب دلوقتي</button></div>' +
       "</div>").join("");
     document.querySelectorAll(".card-order").forEach(el =>
       el.addEventListener("click", ev => { ev.stopPropagation(); openProfile(el.dataset.id, true); }));
-    document.querySelectorAll(".card-profile").forEach(el =>
-      el.addEventListener("click", ev => { ev.stopPropagation(); openProfile(el.dataset.id, false); }));
+    document.querySelectorAll(".craftsman").forEach(el =>
+      el.addEventListener("click", () => openProfile(el.dataset.id, false)));
   } catch (e) {
     busy($("s-btn"), false);
     $("s-results").innerHTML = "";
