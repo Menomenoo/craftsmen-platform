@@ -234,13 +234,12 @@ async function search() {
       '<div class="card craftsman" data-id="' + c.id + '">' +
       '<div class="avatar-wrap"><div class="avatar">' + esc((c.name || "ص").trim().charAt(0)) + "</div>" + flame + "</div>" +
       '<div class="cbody"><h3>' + esc(c.name) + "</h3>" +
-      '<div class="trade">' + esc(c.trade) + "</div>" +
+      '<div class="trade">' + esc(c.trade) + (c.years ? ' <span class="years">· خبرة ' + c.years + " سنة</span>" : "") + "</div>" +
       '<div class="meta loc">' + pin + esc(c.city) + " — " + esc(c.district) + "</div></div>" +
       // التقييم والشغلانات التامة في سطر واحد جنب بعض بعرض الكارت زي نسخة Muse بالظبط
       '<div class="meta stats-row"><span>' + starsHtml(c.rating) + " " + (Number(c.rating) || 0) +
       " (" + c.reviews_count + " تقييم)</span>" +
       '<span class="done-line">' + check + c.done_count + " شغلانة منتهية</span></div>" +
-      (c.years ? '<div class="meta card-extra">خبرة ' + c.years + " سنة</div>" : "") +
       (c.bio ? '<p class="bio card-extra">' + esc(c.bio) + "</p>" : "") +
       (c.price_from ? '<div class="meta card-extra">الأجر يبدأ من <span class="price">' + c.price_from + " جنيه</span></div>" : "") +
       // الزرين تحت الكارت بعرضه كله زي نسخة Muse، مش محصورين جنب الصورة

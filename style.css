@@ -80,19 +80,21 @@ th{color:var(--orange);font-weight:900}
 .search-panel input::placeholder{color:#78716c}
 .search-btn{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;padding:12px;border-radius:12px;background:#ea580c;box-shadow:none;margin-top:12px}
 .search-btn svg{width:19px;height:19px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round}
-.craftsman{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-start;border-radius:22px;padding:18px}
-.stats-row{flex:1 1 100%;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.craftsman{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:flex-start;border-radius:18px;padding:13px 14px;margin-bottom:10px}
+.stats-row{flex:1 1 100%;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px}
 .card-extra{flex:1 1 100%}
-.avatar{flex:0 0 56px;width:56px;height:56px;border-radius:16px;background:linear-gradient(145deg,#f97316,#c2410c);color:#fff;font-size:24px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(234,88,12,.35)}
+.avatar{flex:0 0 48px;width:48px;height:48px;border-radius:14px;background:linear-gradient(145deg,#f97316,#c2410c);color:#fff;font-size:21px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px rgba(234,88,12,.32)}
 .craftsman .cbody{flex:1;min-width:0}
-.craftsman h3{font-size:20px}
-.craftsman .trade{color:var(--orange);font-weight:900;font-size:15px;margin-top:2px}
+.craftsman h3{font-size:18.5px;line-height:1.35}
+.craftsman .trade{color:var(--orange);font-weight:900;font-size:14.5px;line-height:1.45;margin-top:0}
+.craftsman .years{color:#78716c;font-weight:700;font-size:13px}
+.craftsman .meta{font-size:13.5px;line-height:1.55;margin-top:1px}
 
-.avatar-wrap{position:relative;flex:0 0 56px}
-.flame{position:absolute;bottom:-6px;left:-6px;width:24px;height:24px;border-radius:50%;background:#1c1917;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
-.flame svg{width:14px;height:14px;fill:#fb923c;stroke:#fb923c;stroke-width:1.5}
+.avatar-wrap{position:relative;flex:0 0 48px}
+.flame{position:absolute;bottom:-5px;left:-5px;width:20px;height:20px;border-radius:50%;background:#1c1917;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+.flame svg{width:12px;height:12px;fill:#fb923c;stroke:#fb923c;stroke-width:1.5}
 .craftsman .ic{width:15px;height:15px;stroke:#a8a29e;fill:none;stroke-width:2;vertical-align:-2px;margin-left:4px}
 .craftsman .green-ic{stroke:#16a34a}
-.craftsman .bio{color:#57534e;font-size:14.5px;line-height:1.85;margin-top:7px;font-weight:600}
-.card-btns{flex:1 1 100%;width:100%;display:flex;gap:10px;margin-top:12px}
-.card-btns .btn{flex:1;margin-top:0;padding:13px 8px;font-size:16px;border-radius:14px}
+.craftsman .bio{color:#57534e;font-size:14px;line-height:1.6;margin-top:3px;font-weight:600}
+.card-btns{flex:1 1 100%;width:100%;display:flex;gap:10px;margin-top:8px}
+.card-btns .btn{flex:1;margin-top:0;padding:10px 8px;font-size:15.5px;border-radius:12px}
