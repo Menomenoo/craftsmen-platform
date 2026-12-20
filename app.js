@@ -150,6 +150,13 @@ function applyVerifiedLock(keepBox) {
         return;
     }
     sendBtn.disabled = true;
+    // الإشعار وزر الإرسال المقفول يبانوا من غير ما العميل يفتح الفورم المطوي
+    var form = document.getElementById("req-form");
+    if (form)
+        form.style.display = "block";
+    var openBtn = document.getElementById("req-open");
+    if (openBtn)
+        openBtn.style.display = "none";
     hideMsg("req-msg");
     var done = document.getElementById("req-done");
     if (done)
@@ -275,6 +282,7 @@ var ERRORS = {
     not_found: "مش لقينا البيانات دي. تأكد من الرقم وحاول تاني.",
     suspended: "الحساب ده موقوف ومش بيستقبل طلبات دلوقتي.",
     self_request: "مش تقدر تطلب نفسك. استخدم رقم عميل مختلف.",
+    rate_limited: "بعت طلبات كتير في وقت قصير. استنى شوية وحاول تاني، أو كلّم الصنايعي اللي طلبته قبل كده.",
     pending_block: "الصنايعي ده عنده طلب معلق لازم يتقفل الأول، فمش بيستقبل طلبات جديدة دلوقتي. جرّب صنايعي تاني أو حاول بعدين.",
     already_closed: "الطلب ده اتقفل قبل كده.",
     attempt_mismatch: "عندك طلب سابق لسه بنتحقق منه. اضغط «تحقق من الطلب المعلّق» الأول، ومش هنبعت طلب جديد لوحدنا.",
@@ -435,12 +443,13 @@ function openProfile(id) {
                     }
                     else {
                         html += '<button class="btn" id="req-open">اطلب شغلانة</button>' +
+                            '<div id="req-done"></div>' +
                             '<div id="req-form" style="display:none">' +
                             "<label>اسمك</label><input id='req-name' placeholder='اسمك بالكامل'>" +
                             "<label>رقم موبايلك</label><input id='req-phone' inputmode='tel' placeholder='01xxxxxxxxx'>" +
                             "<label>وصف الشغلانة</label><textarea id='req-desc' placeholder='مثال: حنفية المطبخ بتنقط وعاوز أغيرها'></textarea>" +
                             '<button class="btn green" id="req-send">ابعت الطلب</button>' +
-                            '<div class="msg" id="req-msg"></div><div id="req-done"></div></div>';
+                            '<div class="msg" id="req-msg"></div></div>';
                     }
                     if (data.reviews && data.reviews.length) {
                         html += "<h2 style='margin-top:18px'>تقييمات العملاء</h2>" + data.reviews.map(function (r) {
@@ -798,15 +807,19 @@ function loadMyJob() {
                                     case 1:
                                         res = _a.sent();
                                         busy(revBtn_1, false);
-                                        if (res.error === "net")
-                                            showMsg("m-action-msg", netMsg(res.net));
-                                        else if (res.error)
-                                            showMsg("m-action-msg", errText(res));
-                                        else {
-                                            showMsg("m-action-msg", "شكراً، تقييمك اتسجل.", "ok");
-                                            loadMyJob();
-                                        }
-                                        return [2 /*return*/];
+                                        if (!(res.error === "net")) return [3 /*break*/, 2];
+                                        showMsg("m-action-msg", netMsg(res.net));
+                                        return [3 /*break*/, 5];
+                                    case 2:
+                                        if (!res.error) return [3 /*break*/, 3];
+                                        showMsg("m-action-msg", errText(res));
+                                        return [3 /*break*/, 5];
+                                    case 3: return [4 /*yield*/, loadMyJob()];
+                                    case 4:
+                                        _a.sent();
+                                        showMsg("m-action-msg", "شكراً، تقييمك اتسجل.", "ok");
+                                        _a.label = 5;
+                                    case 5: return [2 /*return*/];
                                 }
                             });
                         }); });
@@ -823,15 +836,19 @@ function loadMyJob() {
                                     case 1:
                                         res = _a.sent();
                                         busy(compBtn_1, false);
-                                        if (res.error === "net")
-                                            showMsg("m-action-msg", netMsg(res.net));
-                                        else if (res.error)
-                                            showMsg("m-action-msg", errText(res));
-                                        else {
-                                            showMsg("m-action-msg", "شكواك وصلت وقيد المراجعة.", "ok");
-                                            loadMyJob();
-                                        }
-                                        return [2 /*return*/];
+                                        if (!(res.error === "net")) return [3 /*break*/, 2];
+                                        showMsg("m-action-msg", netMsg(res.net));
+                                        return [3 /*break*/, 5];
+                                    case 2:
+                                        if (!res.error) return [3 /*break*/, 3];
+                                        showMsg("m-action-msg", errText(res));
+                                        return [3 /*break*/, 5];
+                                    case 3: return [4 /*yield*/, loadMyJob()];
+                                    case 4:
+                                        _a.sent();
+                                        showMsg("m-action-msg", "شكواك وصلت وقيد المراجعة.", "ok");
+                                        _a.label = 5;
+                                    case 5: return [2 /*return*/];
                                 }
                             });
                         }); });
@@ -1259,8 +1276,11 @@ function renderAdminJobs(q) {
         jobs = jobs.filter(function (j) { return j.stale; });
     else if (adminFilter !== "all")
         jobs = jobs.filter(function (j) { return j.status === adminFilter; });
-    if (q)
-        jobs = jobs.filter(function (j) { return j.client_name.indexOf(q) !== -1 || j.client_phone.indexOf(normPhone(q)) !== -1 || j.client_phone.indexOf(q) !== -1; });
+    if (q) {
+        var np_1 = normPhone(q);
+        jobs = jobs.filter(function (j) { return j.client_name.indexOf(q) !== -1 ||
+            (np_1 && j.client_phone.indexOf(np_1) !== -1) || j.client_phone.indexOf(q) !== -1; });
+    }
     $("adm-jobs").innerHTML = jobs.length ? jobs.map(function (j) {
         return '<div class="review"><b>طلب ' + j.order_no + "</b> — " + statusText(j) +
             '<div class="meta">العميل: ' + esc(j.client_name) + " · " + esc(j.client_phone) + "</div>" +

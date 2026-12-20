@@ -6,7 +6,7 @@
 
 ## التشغيل
 - الواجهة: ملفات ثابتة (`index.html`, `style.css`, `app.js`, `data.js`, `config.js`) تُنشر على GitHub Pages.
-- قاعدة البيانات: Supabase — نفّذ `sql/01-craftsmen-schema.sql` مرة واحدة في SQL Editor.
+- قاعدة البيانات: Supabase — للتثبيت الجديد نفّذ ملفات `sql/` بالترتيب من `01-craftsmen-schema.sql` حتى `09-job-rate-limit.sql` في SQL Editor (01 لوحده مش الحالة الحالية، وإعادة تشغيله على قاعدة شغالة ممنوعة).
   الجداول تبدأ فاضية تماماً، وكل الوصول عبر دوال RPC، والجداول مقفولة بـ RLS.
 - الإدارة: سجّل دخول من تبويب «الإدارة» بإيميل وكلمة سر Supabase Auth،
   ولازم الإيميل يكون مضافاً في جدول `cr_admins`:
@@ -16,3 +16,7 @@
 - المصدر `app.src.js` — عدّله هو، و`app.js` مولّد منه بصيغة ES5 عشان المتصفحات الداخلية (فيسبوك) والقديمة.
 - إعادة التوليد: `tsc app.src.js --allowJs --target ES5 --module none --outFile /tmp/app.es5.js --lib ES5,DOM` ثم ضع ترويسة التحذير وPromise البديلة (في أول `app.js` الحالي) قبل الناتج.
 - بعد أي تعديل: `node test/journey-test.cjs` و`node test/compat-test.cjs`، وشغّل `./publish.sh` قبل كل نشر — بيحدّث رقم نسخة `?v=YYYYMMDDHHMM` (تاريخ ووقت القاهرة) أوتوماتيك على `style.css` و`config.js` و`data.js` و`app.js` في `index.html` لكسر كاش الموبايلات، وبيتأكد إن الأربعة بنفس الرقم. ممنوع النشر من غيره.
+
+## النشر
+- `_config.yml` بيستبعد `sql/` و`test/` و`app.src.js` و`publish.sh` من بناء GitHub Pages: موجودة في الريبو للتوثيق والاختبار، ومش بتتخدم على الموقع العام.
+- حدود إنشاء الطلبات على السيرفر (`sql/09-job-rate-limit.sql`): 5 طلبات/ساعة لنفس العميل، 3/يوم لنفس العميل مع نفس الصنايعي، 30/ساعة لنفس الصنايعي.

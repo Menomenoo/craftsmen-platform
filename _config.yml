@@ -1,0 +1,8 @@
+# GitHub Pages (Jekyll): ملفات السيرفر والاختبارات تفضل في الريبو
+# لكن ما تتنشرش على الموقع العام.
+exclude:
+  - sql
+  - test
+  - app.src.js
+  - publish.sh
+  - README.md
